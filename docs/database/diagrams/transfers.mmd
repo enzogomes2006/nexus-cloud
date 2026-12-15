@@ -1,0 +1,8 @@
+erDiagram
+    ACCOUNT ||--o{ UPLOAD_SESSION : starts
+    FOLDER o|--o{ UPLOAD_SESSION : destination
+    FILE o|--o{ UPLOAD_SESSION : replacement_target
+    FILE_VERSION o|--o{ UPLOAD_SESSION : expected_base
+    UPLOAD_SESSION o|--o| FILE_VERSION : produces
+    UPLOAD_SESSION o|--o{ STORAGE_OBJECT : stages
+    UPLOAD_SESSION ||--o{ UPLOAD_CHUNK : receives

@@ -100,3 +100,12 @@ Ou execute `sh ./mvnw clean verify` dentro de `backend/` em um ambiente com shel
 Cadastro e autenticação de usuários; upload e download; pastas; compartilhamento; versionamento; upload fragmentado; deduplicação com SHA-256; armazenamento distribuído; monitoramento de desempenho.
 
 Essa lista é uma direção de aprendizado e não uma autorização para implementar todas as funcionalidades. Aguarde a escolha da próxima etapa pelo autor.
+
+## Caderno de estudos após cada etapa
+
+- Ao concluir uma etapa, atualize `docs/study/aulas-nexus-cloud.md` e confira as aulas existentes antes de numerar a próxima; não duplique temas nem reescreva o histórico sem evidência.
+- Preserve as aulas anteriores. Registre objetivo, teoria desde o básico, exemplo do Nexus Cloud, decisão e justificativa, arquivos e evidências disponíveis, exercícios resolvidos e perguntas de entrevista com respostas.
+- Registre erros reais, suas causas e correções quando observados; não invente falhas, testes, execuções, aprovações ou resultados. Distinga relatos importados, cenários teóricos, planejamento e implementação executada.
+- Explique como demonstrar a funcionalidade ou o documento e quais limitações permanecem. Mantenha o índice das aulas e o roteiro final coerentes com o estado do projeto.
+- Escreva o caderno em português e a documentação técnica em inglês. O repositório é público: não acrescente dados pessoais, caminhos locais, credenciais ou conversas.
+- A atualização didática não autoriza novas funcionalidades, mudanças de escopo, commit ou publicação além do pedido da sessão. As demais instruções deste arquivo continuam válidas.
