@@ -1,0 +1,5 @@
+erDiagram
+    ROLE ||--o{ ACCOUNT : classifies
+    ACCOUNT ||--o{ SESSION : opens
+    ACCOUNT o|--o{ AUDIT_LOG : initiates
+    ACCOUNT o|--o{ AUDIT_LOG : is_subject_of

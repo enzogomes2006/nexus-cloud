@@ -1,0 +1,7 @@
+erDiagram
+    ACCOUNT ||--o{ FILE_SHARE : receives
+    FILE ||--o{ FILE_SHARE : grants
+    ACCOUNT ||--o{ FOLDER_SHARE : receives
+    FOLDER ||--o{ FOLDER_SHARE : grants
+    FILE o|--o{ SHARE_LINK : link_file_target
+    FOLDER o|--o{ SHARE_LINK : link_folder_target
