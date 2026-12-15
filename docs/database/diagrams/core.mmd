@@ -1,0 +1,25 @@
+erDiagram
+    ROLE ||--o{ ACCOUNT : classifies
+    ACCOUNT ||--o{ SESSION : opens
+    ACCOUNT o|--o{ AUDIT_LOG : initiates
+    ACCOUNT o|--o{ AUDIT_LOG : is_subject_of
+    ACCOUNT ||--o{ FOLDER : owns
+    ACCOUNT ||--o{ FILE : owns
+    FOLDER o|--o{ FOLDER : parents
+    FOLDER o|--o{ FILE : contains
+    FILE ||--|{ FILE_VERSION : has
+    FILE o|--|| FILE_VERSION : selects_current
+    STORAGE_OBJECT ||--o{ FILE_VERSION : supplies
+    ACCOUNT ||--o{ FILE_SHARE : receives
+    FILE ||--o{ FILE_SHARE : grants
+    ACCOUNT ||--o{ FOLDER_SHARE : receives
+    FOLDER ||--o{ FOLDER_SHARE : grants
+    FILE o|--o{ SHARE_LINK : link_file_target
+    FOLDER o|--o{ SHARE_LINK : link_folder_target
+    ACCOUNT ||--o{ UPLOAD_SESSION : starts
+    FOLDER o|--o{ UPLOAD_SESSION : destination
+    FILE o|--o{ UPLOAD_SESSION : replacement_target
+    FILE_VERSION o|--o{ UPLOAD_SESSION : expected_base
+    UPLOAD_SESSION o|--o| FILE_VERSION : produces
+    UPLOAD_SESSION o|--o{ STORAGE_OBJECT : stages
+    UPLOAD_SESSION ||--o{ UPLOAD_CHUNK : receives
