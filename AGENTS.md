@@ -120,3 +120,11 @@ Essa lista é uma direção de aprendizado e não uma autorização para impleme
 - O endpoint health permanece estático. Ainda não existem cadastro, hashing de senhas, login, JWT, arquivos ou autorização por perfil.
 - Aulas 01–17 foram preservadas e 18–27 registram a implementação. Atualize a documentação com resultados reais, distinguindo validação local e execução remota.
 - A autorização desta etapa inclui commits locais na feature e somente o merge inicial de sincronização. Push/PR/merge da feature exigem autorização futura.
+
+## Fluxo simplificado e encerramento das tarefas
+
+- Não gere relatórios externos em Markdown, PDF ou outros arquivos ao finalizar tarefas, salvo solicitação explícita do autor. Relatórios completos somente mediante pedido explícito.
+- Continue mantendo a documentação técnica do projeto, este AGENTS.md quando necessário, o caderno de estudos e o registro das aulas, os testes automatizados e as boas práticas de desenvolvimento.
+- Ao finalizar, apresente apenas um resumo objetivo no próprio chat: o que foi implementado, resultado dos testes, commit realizado (ou informe se não houve), link do Pull Request quando existir, pendências relevantes e próximo passo recomendado.
+- Evite repetir informações já conhecidas. A manutenção da documentação do projeto não deve gerar um relatório externo adicional.
+- Continue usando Conventional Commits nos commits autorizados. Esta preferência não amplia a autorização para commits, pushes, Pull Requests ou merges.
