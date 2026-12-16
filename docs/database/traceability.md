@@ -4,7 +4,7 @@
 
 Every ID is listed individually. Mapping to a table means design relevance, not implemented coverage. Planned milestones follow the existing roadmap where specified; additional assignments explicitly say proposed. Gap means the 13-entity core is insufficient or policy is unscheduled. No approved requirement document was edited.
 
-The baseline inspected contains only health controller/DTO, two Java tests and backend CI. No database acceptance scenario below was executed. UI, infrastructure and operations do not require invented persistence tables.
+The updated baseline adds ROLE/ACCOUNT JPA repositories, Flyway V1/V2 and PostgreSQL integration tests. Canonical-email concurrency, initial quota and row integrity are verified locally. Public signup and the complete T01–T12 business scenarios remain unimplemented; see [setup](setup.md). UI, infrastructure and operations do not require invented persistence tables.
 
 ## Functional requirements
 
@@ -71,8 +71,8 @@ The baseline inspected contains only health controller/DTO, two Java tests and b
 
 | ID | Module | Entities / non-table responsibility | Status / milestone | Expected verification or remaining work |
 |---|---|---|---|---|
-| RN001 | Identity | ACCOUNT | 0.1.0 planned; D05 | T01: UNIQUE canonical email arbitrates simultaneous inserts |
-| RN002 | Quota | ACCOUNT | 0.1.0 planned; D01 | Q0 equals approved interpretation of 5 GB; no physical preallocation |
+| RN001 | Identity | ACCOUNT | Persistence verified; D05 approved | T01: UNIQUE canonical email arbitrates simultaneous inserts |
+| RN002 | Quota | ACCOUNT | Default verified; D01 approved | Q0 equals approved interpretation of 5 GB; no physical preallocation |
 | RN003 | Authentication | ACCOUNT, SESSION, UPLOAD_SESSION | 0.3.0 planned | T03/T08: authenticated ACTIVE owner before reserve and finalize |
 | RN004 | Ownership | FILE, ACCOUNT | 0.3.0 planned | F08 NOT NULL; immutable owner and same-owner folder FK |
 | RN005 | Ownership | FOLDER, ACCOUNT | 0.4.0 planned | F05 NOT NULL; same-owner parent FK |
@@ -104,9 +104,9 @@ The baseline inspected contains only health controller/DTO, two Java tests and b
 | RNF006 | Availability | No table; monitoring service | 0.9.0 target; unmeasured | T11: scheduled probe successes / scheduled probes; 99.5% monthly target |
 | RNF007 | Responsive UI | No table; Vue layouts | 0.5.0 planned | Desktop/mobile workflow tests; UI not implemented |
 | RNF008 | Browser support | No table; browser testing | 0.5.0 planned | Chrome, Firefox, Edge smoke tests not executed |
-| RNF009 | Architecture | All persistence boundaries | Baseline partial; planned services/repositories | Controller and DTO exist; database functions/repos/services remain design work |
-| RNF010 | Automated testing | All feature data | Baseline partial; each future release | Existing context and health tests; T01–T12 not implemented or run |
-| RNF011 | Continuous integration | No database table; backend-ci.yml | Existing workflow inspected | PR triggers for develop/main verified in source; no workflow change or remote run in this task |
+| RNF009 | Architecture | All persistence boundaries | Baseline partial; planned services/repositories | Controller, DTO, entities and repositories exist; business services and future database functions remain planned |
+| RNF010 | Automated testing | All feature data | Baseline partial; each future release | Context/health tests preserved; ROLE/ACCOUNT integration tests run locally; full T01–T12 flows remain planned |
+| RNF011 | Continuous integration | No database table; backend-ci.yml | Existing workflow inspected | Synchronization PR #5 CI passed; PostgreSQL service added locally; feature workflow execution awaits authorized push |
 | RNF012 | Deployment | No table; infrastructure | 0.9.0 planned | Clean Docker deployment not implemented/tested here |
 | RNF013 | Observability | AUDIT_LOG partly; metrics outside schema | 0.2/0.9 planned | T07/T10/T11: failed-upload events and service metrics; no runtime evidence |
 | RNF014 | Recovery | All metadata plus physical objects | 0.9.0 planned | T11: isolated coherent restore and digest/reference checks |
@@ -118,7 +118,7 @@ The baseline inspected contains only health controller/DTO, two Java tests and b
 
 | ID | Module | Entities / non-table responsibility | Status / milestone | Expected verification or remaining work |
 |---|---|---|---|---|
-| UC01 | Identity | ROLE, ACCOUNT | 0.1.0 planned | T01: regular signup, UUID, Q0 free; D01 conversion pending |
+| UC01 | Identity | ROLE, ACCOUNT | 0.1.0 planned | T01: regular signup, UUID, Q0 free; D01 approved; signup pending |
 | UC02 | Identity | ACCOUNT | 0.1.0 planned | T01: exactly one canonical-email insert commits |
 | UC03 | Authentication | ACCOUNT, SESSION | 0.2.0 planned | T08: old session denied after sign-out |
 | UC04 | Storage | UPLOAD_SESSION, FILE, FILE_VERSION, STORAGE_OBJECT | 0.3.0 planned | T03/T04/T07: exactly L0 bytes round-trip with identical SHA-256 |

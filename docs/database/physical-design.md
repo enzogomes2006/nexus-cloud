@@ -2,7 +2,7 @@
 
 [Index](README.md) · [Keys and FKs](logical-model.md) · [Column dictionary](data-dictionary.md) · [Pending decisions](decisions.md) · [Traceability](traceability.md)
 
-**Planning only. PostgreSQL, SQL, migrations, database concurrency tests and benchmarks have not been executed in this stage.** T01–T12 are proposed acceptance scenarios. Their examples depend on the identified Dxx decisions.
+**ROLE/ACCOUNT implementation added after the design stage.** V1/V2 and local PostgreSQL tests now cover canonical email uniqueness, FK/row constraints, defaults and timestamps. See [setup](setup.md). T01–T12 still describe larger future acceptance scenarios; no benchmark or complete registration/upload flow is claimed. Their examples depend on the identified Dxx decisions.
 
 ## Enforcement boundaries
 
@@ -22,9 +22,9 @@ For a folder move, obtain the owner's lock in a separate statement before the re
 
 ## T01 — Concurrent email registration
 
-Under proposed D05, canonicalize both requests identically and insert with UNIQUE(accounts.email) plus canonical-form CHECK. A pre-check can improve UX but is not the guard. The unique index arbitrates simultaneous inserts: one commits; the other gets a uniqueness conflict (or an equivalent conflict result). Translate only that specific conflict into the domain duplicate-email response. Signup looks up USER server-side regardless of client role input.
+Under approved D05, canonicalize both requests identically and insert with UNIQUE(accounts.email) plus canonical-form CHECK. A pre-check can improve UX but is not the guard. The unique index arbitrates simultaneous inserts: one commits; the other gets a uniqueness conflict (or an equivalent conflict result). Translate only that specific conflict into the domain duplicate-email response. Signup looks up USER server-side regardless of client role input.
 
-Accept two different canonical addresses. Reject concurrent case variants of the same address. Reject a request to self-register as ADMIN. This is a planned PostgreSQL concurrency test, not an observed execution.
+Accept two different canonical addresses. Reject concurrent case variants of the same address. Reject a request to self-register as ADMIN. The repository concurrency test now verifies exactly one committed account for canonical case variants. Public signup, role assignment from HTTP input and domain error translation remain unimplemented.
 
 ## T02 — Ownership, roots, names and concurrent moves
 
@@ -38,7 +38,7 @@ Reject direct/indirect cycles, cross-owner moves and children under trashed ance
 
 ## T03 — File-size boundary and atomic quota reservation
 
-Approve D01 first. Treat all quantities as bigint bytes. The client declares size; enforce 0 <= expected_size <= L0 before writing and count actual streamed bytes with a hard stop above L0/expected_size. A false declared size cannot bypass the limit. The approved product limit is 100 MB; the exact byte number is still proposed.
+D01 was approved with decimal units. Treat all quantities as bigint bytes. The client declares size; enforce 0 <= expected_size <= L0 before writing and count actual streamed bytes with a hard stop above L0/expected_size. A false declared size cannot bypass the limit. The approved product limit is 100 MB; the approved byte number is 100,000,000; upload enforcement is still future work.
 
 In one reservation transaction, lock the owner account, verify ACTIVE, look up an existing (owner, client_request_id) receipt, and compare its request fingerprint fields. An identical retry returns the same session; different parameters with the same key are rejected. Check available = quota - used - reserved. Increment account reserved_bytes and create an OPEN upload session carrying exactly that charge, then commit. The subtraction-based check avoids overflow in an unchecked sum. No upload stream begins before admission commits.
 
@@ -172,12 +172,12 @@ All indexes below are proposals. PostgreSQL PK and UNIQUE constraints already pr
 
 ## Proposed Flyway order
 
-These are planned filenames, not created migration files. Release numbers and Flyway sequence numbers serve different purposes. Introduce only the required subset of the final dictionary at each milestone. Never edit an applied migration; add a new version and verify forward migration/recovery with representative data.
+V1 and V2 are implemented filenames. V3 and later remain planned files. Release numbers and Flyway sequence numbers serve different purposes. Introduce only the required subset of the final dictionary at each milestone. Never edit an applied migration; add a new version and verify forward migration/recovery with representative data.
 
 | Order | Proposed migration | Scope / gate |
 |---|---|---|
 | V1 | V1__create_roles.sql | ROLE and two seeds; no privileged default registration. |
-| V2 | V2__create_accounts.sql | ACCOUNT after D01/D05 approval; UUIDs, email uniqueness, password hash, logical allowance and timestamps. First implementation release is 0.1.0 only. |
+| V2 | V2__create_accounts.sql | ACCOUNT with approved D01/D05; UUIDs, email uniqueness, password hash, logical allowance and timestamps. First implementation release is 0.1.0 only. |
 | V3 | V3__create_sessions_and_audit.sql | SESSION/AUDIT_LOG, D08 retention policy and access controls; 0.2.0. |
 | V4 | V4__create_content_metadata.sql | STORAGE_OBJECT, FILE and FILE_VERSION; add deferred current-version FK after both tables exist. Root-only files, no FOLDER FK yet. This schema remains private until V5 completes the upload path. |
 | V5 | V5__create_upload_reservations.sql | Whole-upload UPLOAD_SESSION and F24 staging association, guarded transitions/quota operations; D12 approval. Add FK cycles only after tables exist; no chunk API. 0.3.0. |

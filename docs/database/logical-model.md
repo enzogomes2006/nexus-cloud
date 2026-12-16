@@ -2,7 +2,7 @@
 
 [Database index](README.md) · [Dictionary](data-dictionary.md) · [Physical design](physical-design.md) · [Decisions](decisions.md)
 
-**Proposed final schema; documentation only.** Singular conceptual names map to plural snake_case tables. Every table has id UUID NOT NULL PRIMARY KEY. All UUID foreign-key columns have the same type. IDs and owners are immutable; all foreign keys use ON UPDATE NO ACTION. All constraints are immediate unless F06 explicitly says deferred.
+**Incremental schema: ROLE and ACCOUNT implemented; the other 11 entities remain proposed.** See [setup](setup.md) for executable migrations and verification. Singular conceptual names map to plural snake_case tables. Every table has id UUID NOT NULL PRIMARY KEY. All UUID foreign-key columns have the same type. IDs and owners are immutable; all foreign keys use ON UPDATE NO ACTION. All constraints are immediate unless F06 explicitly says deferred.
 
 ## Entity-to-table map
 
@@ -202,7 +202,7 @@ Declared UNIQUE sets beyond the PK: (upload_session_id, part_number); (storage_k
 
 ## Additional named constraints
 
-- E1: propose one canonical ASCII email stored after trimming boundary ASCII whitespace and lowercasing the full address; CHECK canonical form, define the email column with C collation and declare UNIQUE(email). Do not remove dots or plus tags. The application validates mailbox syntax. Non-ASCII mailboxes remain unsupported until a reviewed internationalization policy. A pre-query is only user feedback; UNIQUE decides concurrent registration. D05 is not approved.
+- E1 (approved D05): store one canonical ASCII email stored after trimming boundary ASCII whitespace and lowercasing the full address; CHECK canonical form, define the email column with C collation and declare UNIQUE(email). Do not remove dots or plus tags. The application validates mailbox syntax. Non-ASCII mailboxes remain unsupported until a reviewed internationalization policy. A pre-query is only user feedback; UNIQUE decides concurrent registration. D05 was approved on 2026-12-15; V2 enforces its canonical storage rule.
 - N1: propose NFC-normalized names with deterministic C collation, case-sensitive comparison, 1..255 characters, no slash, backslash or control characters, and neither dot nor dot-dot. Reject boundary whitespace instead of silently renaming. Database CHECKs enforce the canonical and allowed shape; the API validates first. Unicode NFC requires UTF-8. Files and folders have separate namespaces (D03).
 - N2: one partial unique index per table, on (owner_account_id, folder_id, name) for files and (owner_account_id, parent_folder_id, name) for folders, both NULLS NOT DISTINCT WHERE deleted_at IS NULL. NULLS NOT DISTINCT makes root collisions enforceable. Trash may contain duplicate names; restoration re-enters the active index and can conflict. These indexes are scoped uniqueness rules, not whole-relation candidate keys.
 - U1: OPEN/FINALIZING sessions have reserved_bytes = expected_size_bytes and no result/completed_at; all terminal states have reserved_bytes = 0. COMPLETED iff result_version_id and completed_at are non-NULL. Only FINALIZING has lease_expires_at. All sizes/counters are nonnegative; chunk_size_bytes is positive. lease_expires_at must be after created_at and no later than expires_at. The file-size ceiling is checked in the controlled reservation service against approved L0, not silently hardcoded as an approved default.

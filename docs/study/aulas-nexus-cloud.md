@@ -1,6 +1,6 @@
 # Nexus Cloud • Caderno de estudo e apresentação
 
-**Edição 2 | Aulas 01–17 | Engenharia de software e modelagem de dados**
+**Edição 3 | Aulas 01–27 | Modelagem e persistência inicial com PostgreSQL**
 
 Use este caderno para explicar o projeto de memória. Leia cada pergunta, responda em voz alta e depois confira o texto. A numeração organiza os temas estudados em sequência.
 
@@ -8,11 +8,12 @@ Use este caderno para explicar o projeto de memória. Leia cada pergunta, respon
 
 - **Implementado** — backend em Java 25 com Spring Boot, endpoint GET /api/health, retorno JSON, teste de contexto e teste HTTP simulado. O status e a versão são constantes.
 - **Verificado no histórico do projeto** — execução local, falha intencional do teste, integração do backend e da documentação na develop e execução bem-sucedida do Backend CI.
-- **Projetado** — armazenamento em nuvem, regras de acesso e modelo conceitual de 13 entidades. Cadastro, PostgreSQL, armazenamento real e frontend ainda são etapas futuras neste registro.
+- **Implementado e verificado nesta etapa** — PostgreSQL isolado, migrations ROLE/ACCOUNT, entidades e repositories; 36 testes aprovados e duas inicializações HTTP.
+- **Projetado** — núcleo completo de 13 entidades. Cadastro, login, arquivos e frontend continuam futuros. A nova CI com PostgreSQL está configurada localmente e aguarda publicação autorizada.
 
 ## Como interpretar este registro
 
-As aulas 01–13 foram importadas do material de estudo fornecido e preservadas. Seus relatos de experimentos anteriores pertencem a esse registro; não foram reexecutados nem independentemente confirmados nesta etapa documental. As aulas 14–17 descrevem a modelagem atual e identificam exemplos teóricos. Não acrescente dados pessoais, caminhos locais, conversas ou segredos ao caderno público.
+As aulas 01–13 foram importadas do material de estudo fornecido e preservadas. Seus relatos de experimentos anteriores pertencem a esse registro; não foram reexecutados nem independentemente confirmados nesta etapa documental. As aulas 14–17 preservam a etapa de modelagem e seus exemplos teóricos; decisões então pendentes foram aprovadas posteriormente quando indicado nas aulas 18–27. Estas novas aulas registram a persistência executada, sem reescrever o histórico. Não acrescente dados pessoais, caminhos locais, conversas ou segredos ao caderno público.
 
 ## Índice das aulas
 
@@ -33,6 +34,16 @@ As aulas 01–13 foram importadas do material de estudo fornecido e preservadas.
 - 15 — Normalização e redundâncias conscientes
 - 16 — Dicionário de dados e significado das colunas
 - 17 — Índices, transações, concorrência e migrations
+- 18 — Configuração do PostgreSQL
+- 19 — Variáveis de ambiente e credenciais
+- 20 — Spring Data JPA e Hibernate
+- 21 — Flyway e migrations
+- 22 — Implementação da tabela roles
+- 23 — Implementação da tabela accounts
+- 24 — Entidades Java e ORM
+- 25 — Repositories e persistência
+- 26 — Testes de integração
+- 27 — Integração do PostgreSQL com GitHub Actions
 
 ## Aula 01 — Como o Maven sabe o que construir?
 
@@ -227,9 +238,154 @@ Em POO, dois métodos podem alterar o mesmo objeto compartilhado. No banco, duas
 
 **Como demonstrar e limitações.** Mostre a simulação dos dois uploads e as fases de publicação no documento físico. Aponte V1/V2 para ROLE/ACCOUNT e explique por que FOLDER e compartilhamento entram depois. Não executamos SQL, migration, benchmark ou teste de concorrência real. A próxima etapa depende da revisão do desenho e ocorrerá em outra branch.
 
+## Aula 18 — Configuração do PostgreSQL
+
+**Objetivo e teoria.** Entender a diferença entre instalar o programa e ter um servidor em execução. PostgreSQL é o processo que recebe comandos SQL e mantém dados. Um cluster é um conjunto de bancos administrado por uma instância; não significa necessariamente várias máquinas. A porta identifica onde o processo atende conexões. Ter `psql.exe` instalado não prova que um servidor esteja ligado.
+
+**Prática e código.** O script `backend/scripts/Test-Postgres.ps1` usa `initdb` para criar um cluster novo, `pg_ctl` para iniciar/parar e `createdb` para criar bancos vazios. `try/finally` garante a tentativa de encerramento mesmo quando um teste falha. O script escolhe uma porta livre, usa somente loopback e guarda logs em um diretório temporário exclusivo. `-SmokeTest` acrescenta a execução HTTP. Nenhum banco existente é apagado.
+
+**Comando e finalidade.** Da raiz, execute `.\backend\scripts\Test-Postgres.ps1 -SmokeTest`. Se necessário, informe `-PostgresBin '<pasta bin do PostgreSQL>'`. No psql, `SHOW server_version;` consulta a versão do servidor conectado, enquanto `postgres --version` identifica o executável instalado.
+
+**Decisão e alternativa.** Usamos PostgreSQL real para validar tipos, triggers e constraints reais. H2 teria diferenças de dialeto. Testcontainers seria uma alternativa reproduzível com Docker; nesta etapa usamos os binários locais e um serviço Docker somente no runner da CI. Isso evita exigir Docker local antes dessa etapa de aprendizado.
+
+**Erro real e solução.** A execução capturada de `pg_ctl` no Windows manteve os canais de saída abertos pelos processos filhos. O script não avançava. A solução foi iniciar o auxiliar com `Start-Process`, janela oculta e arquivos de saída separados, aguardando especificamente o auxiliar. O servidor temporário anterior foi encerrado; seus arquivos foram preservados.
+
+**Exercício resolvido.** `pg_isready` responde na porta 5432, mas `psql` pede senha. O servidor está indisponível? Não: disponibilidade e autenticação são verificações diferentes. A versão da instância existente permaneceu sem confirmação autenticada; a instância isolada retornou 17.12.
+
+**Entrevista.** Por que separar banco de teste? Para impedir que fixtures, migrations experimentais e execuções concorrentes afetem dados de desenvolvimento. **Apresentação.** Mostre o script, a versão consultada e o encerramento do cluster. O banco de desenvolvimento permanente ainda precisa das credenciais e do provisionamento local descritos em [setup](../database/setup.md).
+
+## Aula 19 — Variáveis de ambiente e credenciais
+
+**Objetivo e teoria.** Separar configuração de código. Uma variável de ambiente é um valor disponível ao processo e herdado por seus filhos. Ela não é automaticamente um cofre criptografado. Um profile do Spring seleciona configurações para um contexto, como desenvolvimento ou teste; não é um perfil de usuário USER/ADMIN.
+
+**Prática e código.** `${DB_PASSWORD}` em `application.properties` pede o valor externo. O profile `dev` fornece apenas URL convencional e tamanho do pool. O profile `test` usa `TEST_DB_*`, sem reaproveitar `DB_*`. `.env.example` contém exemplos fictícios; `.env` permanece ignorado pelo Git. Spring Boot não carrega dotenv sozinho. `Import-Env.ps1` separa cada linha somente no primeiro `=` e usa `SetEnvironmentVariable` no processo atual, sem executar o conteúdo.
+
+**Comandos e exemplo.** Copie o exemplo somente se `.env` ainda não existir, preencha valores locais e rode `.\backend\scripts\Import-Env.ps1`. Depois, dentro de `backend`, use `.\mvnw.cmd spring-boot:run`. O arquivo usa `NAME=value`, sem aspas ou interpolação. No VS Code, `envFile` da configuração Java aponta para `${workspaceFolder}/backend/.env`; a configuração pessoal fica em `.vscode`, já ignorada.
+
+**Decisão e alternativa.** Não adicionamos uma biblioteca dotenv: o Spring já lê ambiente, e o script resolve o carregamento local. Credenciais fixas no código vinculariam o projeto a uma máquina e seriam publicadas. Em produção, a entrega de segredos e permissões precisa de uma solução própria; a configuração de teste não é um modelo de produção.
+
+**Limitação real.** A consulta autenticada ao servidor existente falhou por falta de senha. Não redefinimos senha nem alteramos sua autenticação. Para esta validação, criamos instâncias descartáveis locais com autenticação trust limitada ao loopback e dados sintéticos. O script restaura as variáveis anteriores ao terminar.
+
+**Exercício resolvido.** A senha fictícia é `abc=123`. Separar em todos os `=` perderia parte do valor; dividir apenas em dois campos preserva `abc=123`. **Entrevista.** Por que ignorar `.env` não basta? Segredos ainda podem vazar por logs, histórico de comandos ou arquivos já rastreados. **Apresentação.** Mostre somente `.env.example` e os nomes das propriedades; nunca projete valores reais.
+
+## Aula 20 — Spring Data JPA e Hibernate
+
+**Objetivo e teoria.** JPA é uma especificação de persistência de objetos; Hibernate implementa essa especificação. Spring Data JPA cria implementações de repositories e reduz código repetitivo. JDBC é a base de comunicação com o banco; o driver PostgreSQL entende seu protocolo. Essas ferramentas têm papéis diferentes.
+
+**Relação com POO.** Em Java, uma conta possui uma referência para um objeto `Role`. No banco, a linha de `accounts` guarda `role_id`. O ORM faz esse mapeamento sem transformar o banco em uma coleção de objetos em memória. Identidade, transações e constraints continuam necessárias.
+
+**Prática e código.** O `pom.xml` recebeu os starters JPA e Flyway, driver PostgreSQL, módulo PostgreSQL do Flyway e starter de teste JPA. As versões vêm do parent Spring Boot 4.2.0. `@Entity` identifica classes persistentes e `@Table` indica a tabela. `spring.jpa.hibernate.ddl-auto=validate` manda o Hibernate conferir o esquema criado pelo Flyway. `open-in-view=false` evita manter a sessão de persistência aberta para serializar respostas HTTP.
+
+**Decisão e alternativa.** JDBC manual permitiria controle explícito de cada consulta, mas exigiria mais mapeamento repetitivo. JPA atende bem ao domínio atual. `ddl-auto=update` foi evitado porque alteraria o esquema sem uma migration revisável. Não incluímos Security, Redis ou RabbitMQ antes de precisar deles.
+
+**Comando e evidência.** `.\mvnw.cmd --batch-mode clean verify` resolve dependências, compila, testa e empacota. A resolução e a validação do esquema funcionaram com Java 25; não houve erro de compatibilidade nessa execução. Hibernate resolveu para 7.4.15.Final, sob o gerenciamento do parent.
+
+**Exercício resolvido.** Trocar apenas `@Column(name = "email")` por um nome inexistente altera o banco? Não. Com `validate`, a aplicação deve falhar na inicialização: primeiro é necessário planejar uma migration correspondente. É um exemplo teórico, não uma alteração executada.
+
+**Entrevista.** Spring Data JPA substitui Hibernate? Não; ele oferece abstrações sobre JPA, usando um provedor como Hibernate. **Apresentação.** Abra o POM, uma entidade e uma migration e explique qual parte resolve dependências, qual mapeia objetos e qual realmente cria a tabela.
+
+## Aula 21 — Flyway e migrations
+
+**Objetivo e teoria.** Uma migration é uma alteração versionada no banco. Flyway registra versões e checksums em `flyway_schema_history`. O checksum ajuda a detectar mudanças em scripts já aplicados. O número `V2` é uma sequência do esquema, não a versão comercial da aplicação.
+
+**Prática e código.** Criamos `V1__create_roles.sql` e `V2__create_accounts.sql` em `src/main/resources/db/migration`. Os dois sublinhados separam versão e descrição. O starter Flyway habilita a integração com Spring Boot; `flyway-database-postgresql` fornece suporte ao banco. Na inicialização, Flyway aplica scripts pendentes e depois o Hibernate valida as entidades.
+
+**Decisão e alternativa.** Flyway é o único responsável por criar o esquema. Desabilitamos a inicialização por `schema.sql`/`data.sql`, o clean do Flyway e o baseline automático. Assim, um banco inesperado exige investigação. Liquibase seria outra ferramenta válida, mas introduzir duas não traria benefício. Em ambiente compartilhado, corrija uma migration aplicada por meio de uma nova versão.
+
+**Comandos e evidência.** `.\backend\scripts\Test-Postgres.ps1 -SmokeTest` aplicou V1/V2 em um banco novo e iniciou o JAR duas vezes contra esse mesmo banco. A segunda inicialização reutilizou o histórico sem duplicar os perfis. Uma consulta a `flyway_schema_history` confirmou as duas versões com sucesso. Não houve falha SQL nas migrations desta validação.
+
+**Exercício resolvido.** Depois de compartilhar V2, queremos adicionar `last_login_at`. Devemos editar V2? Não: criar uma migration futura revisada, com um nome/versão compatível com o planejamento, e decidir como tratar linhas existentes. Não adicionamos essa coluna agora.
+
+**Entrevista.** Flyway prova que todos os comportamentos estão corretos? Não. Ele controla aplicação e integridade do histórico; testes verificam regras, e procedimentos operacionais cuidam de recuperação. **Apresentação.** Mostre os dois arquivos e o histórico após a segunda inicialização. A tabela de histórico é infraestrutura, não uma terceira entidade de negócio.
+
+## Aula 22 — Implementação da tabela roles
+
+**Objetivo e teoria.** Evitar repetir fatos sobre o perfil em cada conta. Uma chave primária identifica uma linha; UNIQUE impede repetição de outra chave candidata; CHECK limita valores aceitos. Um UUID é um identificador de 128 bits, não uma permissão ou segredo.
+
+**Prática e SQL.** V1 cria `roles(id uuid PRIMARY KEY, code varchar(16), created_at timestamptz)` com campos obrigatórios, UNIQUE em `code` e CHECK para USER/ADMIN. Insere exatamente os dois perfis usando UUIDs v4 estáveis. Esses UUIDs são dados de referência; seu conhecimento não concede acesso. O trigger rejeita alterações de ID e data de criação.
+
+**Prática em POO.** `Role` é uma entidade com construtor protegido para o ORM, getters e `@Immutable`. `RoleCode` é um enum armazenado com `EnumType.STRING`, evitando depender da posição numérica dos itens. `RoleRepository` expõe apenas `findByCode`; não oferece métodos para criar ou remover perfis. `@Immutable` orienta Hibernate, mas não é um mecanismo de autorização do banco.
+
+**Decisão e alternativa.** Poderíamos colocar somente um enum na conta. A tabela separada mantém o relacionamento aprovado e uma referência explícita. Uma associação de múltiplos perfis por conta seria desnecessária: o modelo atual exige exatamente um. Não criamos contas ADMIN nem endpoint de gerenciamento.
+
+**Comando e resultado.** A consulta `SELECT code FROM roles ORDER BY code;` retornou ADMIN e USER após as migrations. O teste rejeitou `OWNER` pelo CHECK; isso é uma falha esperada de entrada inválida, não um defeito descoberto na migration. A repetição da inicialização não duplicou os seeds.
+
+**Exercício resolvido.** Duas contas USER precisam de duas linhas USER? Não; ambas referenciam a mesma linha. **Entrevista.** UNIQUE é igual a CHECK? Não: UNIQUE compara a unicidade entre linhas; CHECK valida uma condição da própria linha. **Apresentação.** Mostre os seeds, o enum e o repository; explique que autorização por perfil ainda será implementada na camada apropriada.
+
+## Aula 23 — Implementação da tabela accounts
+
+**Objetivo e teoria.** Transformar as decisões do modelo em invariantes executáveis. Uma FK garante existência da referência; NOT NULL garante presença; DEFAULT fornece um valor de inserção. Nenhum deles substitui autorização ou validação completa da API.
+
+**Prática e decisões aprovadas.** V2 cria UUID, `role_id`, e-mail único, `password_hash`, nome, status, cota, uso, reserva e timestamps. D01 aprovou unidades decimais: a cota inicial é `5_000_000_000L` no Java e `5000000000` no SQL. D05 aprovou e-mail ASCII em minúsculas, removendo espaços externos e preservando pontos e `+tag`. O limite futuro de arquivo é 100.000.000 bytes, mas ainda não há upload.
+
+**Código e justificativa.** `Account.canonicalizeEmail` usa `Locale.ROOT` para não depender do idioma da máquina. `@Email` verifica sintaxe na persistência; o banco exige a forma canônica e impõe UNIQUE. O FK usa RESTRICT para impedir remover um perfil referenciado. O CHECK de cota usa `reserved <= quota - used`, junto de contadores não negativos e `used <= quota`, evitando somar valores potencialmente grandes.
+
+**Segurança e alternativa.** `password_hash` guarda o hash recebido, sem getter público. Ainda não criamos um codificador de senha nem autenticador: a fixture sintética testa armazenamento, não criptografia. Guardar a senha original ou usar SHA-256 simples para senhas não atenderia ao modelo de hash adaptativo. Só consultar se o e-mail existe antes de inserir também não impediria uma corrida; UNIQUE decide no banco.
+
+**Comando e resultado.** A suíte executada por `clean verify` rejeitou órfãos, valores inválidos e excesso de cota. As rejeições foram esperadas e verificadas pelos códigos SQLSTATE. Não houve defeito de constraint nessa execução final.
+
+**Exercício resolvido.** Com cota 10, usado 6 e reservado 5, restam 4 bytes; a reserva de 5 viola o CHECK. Com usado 9 e reservado 1, o limite exato é válido. **Entrevista.** Esse CHECK prova o total de bytes dos arquivos? Não; isso dependerá de operações transacionais futuras. **Apresentação.** Explique uma linha válida e uma inválida, sem exibir dados reais ou hashes de usuários.
+
+## Aula 24 — Entidades Java e ORM
+
+**Objetivo e teoria.** Relacionar objetos da POO a linhas sem perder encapsulamento. Uma entidade tem identidade persistente, mesmo quando diferentes instâncias Java representam a mesma linha em momentos distintos. Um DTO representa dados de uma fronteira, como uma resposta HTTP; não precisa carregar detalhes de persistência.
+
+**Prática e anotações.** `Account` usa `@GeneratedValue(strategy = UUID)` para sua identidade; `@ManyToOne(fetch = LAZY, optional = false)` para o perfil; `@JoinColumn` aponta `role_id`. Não há cascade nem lista bidirecional de contas em `Role`: não precisamos carregar um grafo inteiro para classificar uma conta. `@Enumerated(STRING)` persiste o status por nome.
+
+**Timestamps e decisões.** `Instant` representa um instante. `@Generated(event = INSERT)` pede ao Hibernate a data gerada pelo banco; para `updated_at`, INSERT e UPDATE são observados. As colunas são `insertable=false, updatable=false`: defaults e trigger controlam esses valores. A alternativa de callbacks Java funcionaria apenas para alterações feitas por esse código, deixando SQL administrativo sem atualização automática.
+
+**Encapsulamento.** O construtor normal exige perfil e hash, normaliza o e-mail e valida o nome. O construtor protegido atende ao ORM. `changeDisplayName` preserva o limite de caracteres; não adicionamos setters livres para todos os campos. Não criamos uma superclasse genérica para duas entidades diferentes. A API continua devolvendo `HealthResponse`, não entidades.
+
+**Comando e evidência.** `clean verify` salvou uma conta, limpou o contexto e a recarregou. O teste confirmou UUID v4, perfil, defaults e timestamps. Alterações por JPA e SQL avançaram `updated_at`; criação permaneceu igual. Não apareceu divergência de tipos na validação do Hibernate.
+
+**Exercício resolvido.** Alterar o nome de uma conta deve alterar seu ID? Não: é o mesmo objeto de domínio com um atributo diferente. **Entrevista.** LAZY garante que nunca haverá consulta adicional? Não; acessar a associação pode disparar consulta e exige contexto adequado. **Apresentação.** Desenhe `Account.role` no Java e `accounts.role_id` no banco, e mostre por que não usamos um DTO como entidade.
+
+## Aula 25 — Repositories e persistência
+
+**Objetivo e teoria.** Repository é uma abstração para obter e persistir entidades, evitando espalhar acesso a dados nos controllers. Spring Data cria uma implementação em tempo de execução a partir da interface. Isso não elimina a necessidade de transações, SQL correto ou decisões de negócio.
+
+**Prática e código.** `AccountRepository extends JpaRepository<Account, UUID>` declara tipo de entidade e tipo de ID. `findByEmail` retorna `Optional<Account>` para representar ausência explicitamente. O chamador usa e-mail canônico; não usamos uma consulta case-insensitive para esconder inconsistências de armazenamento. `RoleRepository` estende a interface básica e declara somente busca por `RoleCode`.
+
+**Decisão e alternativa.** Escolhemos interfaces pequenas, sem criar um DAO manual paralelo. Um service de cadastro entrará quando essa funcionalidade for solicitada; chamar `save` não significa que já existe cadastro público. No teste, `saveAndFlush` envia a alteração ao banco antes da asserção. `save` sozinho pode adiar SQL até flush/commit; esse detalhe importa ao testar constraints.
+
+**Comando e exemplo.** `.\mvnw.cmd --batch-mode clean verify` executou o teste que salva, limpa o `EntityManager` e busca por e-mail. Limpar o contexto força uma nova leitura, reduzindo o risco de testar somente o objeto ainda em memória. A associação retornou USER e o UUID permaneceu o mesmo.
+
+**Erro real relacionado.** O teste novo de mailbox inválida esperava `ConstraintViolationException` como causa interna, mas ela foi lançada diretamente. Corrigimos a asserção para o tipo direto. A validação de e-mail continuou obrigatória; nenhum teste existente foi afrouxado para obter sucesso.
+
+**Exercício resolvido.** `findByEmail` retornou vazio: devemos usar `.get()` sem verificar? Não; o futuro service precisa decidir entre ausência esperada e erro de domínio. No teste de uma fixture obrigatória, `orElseThrow()` evidencia que sua ausência é uma falha. **Entrevista.** Repository deve decidir a resposta HTTP 409? Não; tradução para o contrato HTTP pertence à aplicação/API. **Apresentação.** Mostre a interface e o teste, diferenciando persistência de fluxo de negócio.
+
+## Aula 26 — Testes de integração
+
+**Objetivo e teoria.** Um teste de integração verifica componentes trabalhando juntos. Aqui, Spring, Hibernate, Flyway, driver e PostgreSQL participam de verdade. MockMvc verifica a camada HTTP sem abrir uma porta; o smoke test do JAR usa HTTP real. São evidências complementares.
+
+**Prática e anotações.** `@SpringBootTest` cria o contexto; `@ActiveProfiles("test")` escolhe configuração isolada; `@ContextConfiguration` instala o guard antes das migrations. `@Transactional` faz rollback das fixtures ao final. O teste de concorrência suspende essa transação externa e usa duas transações independentes para observar commits reais. Um latch libera as duas tentativas, e o UNIQUE permite exatamente uma.
+
+**Isolamento e alternativas.** O initializer aceita apenas loopback, porta explícita e banco `nexus_cloud_test`, sem parâmetros adicionais. Cria um schema aleatório por JVM. Isso evita reaproveitar schemas anteriores e impede um engano comum com URL de desenvolvimento. O teste concorrente deixa somente dados sintéticos nesse schema; o cluster temporário é parado, não apagado automaticamente. Não usamos H2, mocks do banco ou testes desabilitados.
+
+**Comando e resultados reais.** `.\backend\scripts\Test-Postgres.ps1 -SmokeTest` concluiu 36 testes: 28 de persistência, 6 de proteção da URL e os 2 testes anteriores. Zero falhas, erros ou testes ignorados; BUILD SUCCESS. As migrations e o health foram verificados em duas inicializações do JAR. Isso não comprova cadastro, login ou desempenho, ainda ausentes.
+
+**Erro real e solução.** Na primeira execução completa, 35 verificações passaram e uma asserção nova falhou por procurar a exceção de validação no nível errado. O comportamento de rejeição estava correto; a asserção passou a exigir o tipo diretamente lançado. Reexecutamos a suíte inteira sem remover verificações.
+
+**Exercício resolvido.** Duas threads recebem `Reader@example.invalid` e `reader@example.invalid`. Ambas normalizam para o mesmo valor. Resultado correto: um commit e uma violação UNIQUE, não duas contas. **Entrevista.** Por que rollback não basta para testar corrida de commits? Ele pode impedir observar o conflito real entre transações independentes. **Apresentação.** Mostre os relatórios Surefire, o teste concorrente e a distinção entre teste esperado de erro e falha da suíte.
+
+## Aula 27 — Integração do PostgreSQL com GitHub Actions
+
+**Objetivo e teoria.** CI executa verificações automaticamente em um ambiente reproduzível. Um service container fornece uma dependência ao job, como PostgreSQL. Um health check desse container espera o banco aceitar conexões; não é o endpoint `/api/health` da aplicação.
+
+**Prática e YAML.** O workflow manteve `ubuntu-latest`, checkout, Temurin 25, cache Maven, `contents: read`, triggers, `chmod +x mvnw` e `./mvnw --batch-mode clean verify` dentro de `backend`. Acrescentamos `services.postgres` com `postgres:17`, banco `nexus_cloud_test`, porta publicada somente no loopback e `pg_isready` como verificação. `TEST_DB_*` conecta a suíte ao serviço.
+
+**Decisão e alternativa.** A instância é descartável, contém apenas fixtures e usa trust no runner, sem segredo do repositório. Não é configuração para banco de desenvolvimento compartilhado ou produção. Usar o banco pessoal na CI tornaria as execuções dependentes da sua máquina e arriscaria seus dados. A imagem fica na linha 17; uma política futura pode fixar patch/digest e automatizar atualizações.
+
+**Comandos e evidência.** `actionlint .github/workflows/backend-ci.yml` passou na validação estática local. A suíte Maven com PostgreSQL também passou localmente. O PR #5, usado exclusivamente para sincronizar main em develop, teve Backend CI aprovado e foi integrado. A nova configuração com PostgreSQL ainda não executou remotamente: a feature permanece local, conforme autorização.
+
+**Limitação real.** YAML válido não garante execução remota bem-sucedida: disponibilidade da imagem, rede e ambiente do runner só serão observados após um push autorizado. Não registramos uma CI futura como já aprovada. Nenhum erro de sintaxe foi apontado pelo actionlint.
+
+**Exercício resolvido.** Um build local passou e o workflow foi editado. Podemos dizer que a CI nova passou? Não: podemos afirmar validação local e aguardar a execução remota. **Entrevista.** Por que esperar a prontidão do banco? O container pode estar iniciado antes de aceitar conexões; começar os testes antes gera falhas de inicialização. **Apresentação.** Mostre o bloco de serviço e o comando Maven, explique o limite da evidência e use o GitHub Desktop para revisar os commits locais antes de solicitar a publicação.
+
+
 ## Roteiro de apresentação de um minuto
 
-O Nexus Cloud começou com uma API Java, um contrato JSON pequeno e testes automatizados. O caderno registra o aprendizado desse backend e da integração contínua. Nesta etapa documentei o núcleo de 13 entidades, suas chaves e relações, tipos de dados, normalização e estratégias propostas para concorrência, cota e recuperação de falhas. Separei arquivo lógico, versão e conteúdo físico para planejar histórico e deduplicação sem misturar permissões. Também registrei o que ainda depende de aprovação e o que não foi implementado. Posso demonstrar os documentos e diagramas; ainda não posso demonstrar essas tabelas em execução. A próxima implementação prevista é ROLE e ACCOUNT com PostgreSQL e Flyway, após validar o desenho.
+O Nexus Cloud começou com uma API Java, um contrato JSON e testes. Modelei 13 entidades, mas implementei apenas ROLE e ACCOUNT nesta fase. Flyway versiona o esquema PostgreSQL, Hibernate valida o mapeamento e repositories persistem os objetos. A cota inicial usa 5 bilhões de bytes; e-mails são normalizados e protegidos por unicidade no banco. Executei 36 testes, incluindo concorrência, constraints e regressão do health, e iniciei o JAR duas vezes em uma instância isolada. A configuração de CI ganhou PostgreSQL e foi validada estaticamente; sua execução remota depende de um push autorizado. Cadastro e autenticação serão etapas próprias.
 
 ## Modelo para cada próxima aula
 

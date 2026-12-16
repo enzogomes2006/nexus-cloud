@@ -1,6 +1,6 @@
 # Database design
 
-**Status: documentation for review, not an implemented schema.** PostgreSQL 17 is the proposed metadata engine. This directory plans 13 core entities across incremental releases. It adds no Java code, database configuration, migration, SQL execution or new business capability. Existing requirements remain the source of approved behavior.
+**Status: ROLE and ACCOUNT implemented with PostgreSQL 17; 11 other core entities remain planned.** [Setup and verification](setup.md) distinguishes executed persistence tests from future business features. Existing requirements remain the source of approved behavior.
 
 ## Reading order
 
@@ -11,12 +11,13 @@
 5. [Normalization](normalization.md): functional dependencies and intentional redundancy.
 6. [Physical design](physical-design.md): transactions, concurrency, query indexes and migration order.
 7. [Traceability](traceability.md): all 98 requirement/rule/scenario IDs with honest coverage status.
-8. [Study notebook](../study/aulas-nexus-cloud.md): Portuguese lessons and exercises.
+8. [Persistence setup](setup.md): local configuration, migrations, tests and CI.
+9. [Study notebook](../study/aulas-nexus-cloud.md): Portuguese lessons and exercises.
 
 ## Status and notation
 
 - Approved = explicitly recorded product requirement; it does not imply implementation.
-- Proposed / Dxx = recommendation awaiting review; examples using it are conditional.
+- Proposed / Dxx = recommendation awaiting review unless explicitly approved in the register. D01/D05 are approved.
 - Baseline = observed repository code/workflow, not proof of future database behavior.
 - Txx = designed transaction and acceptance scenario, not an executed integration test.
 - Fxx = planned FK; PK = primary key; FK = foreign key; UNIQUE = uniqueness constraint.
@@ -56,10 +57,10 @@ erDiagram
 
 ## Limits and next implementation
 
-The full design is a destination, not the first migration. Implement ROLE and ACCOUNT first on a separate branch after resolving byte-unit and email policies. Introduce durable whole-file reservations at 0.3.0 only if D12 is accepted; resumable chunks stay later. Do not rewrite the approved [requirements](../requirements/functional-requirements.md) or [roadmap](../roadmap.md) to silently adopt proposals.
+The full design is a destination, not the first migration. ROLE and ACCOUNT are the first implemented subset on feature/database-setup; byte-unit and email policies are approved. Registration and authentication are separate future steps. Introduce durable whole-file reservations at 0.3.0 only if D12 is accepted; resumable chunks stay later. Do not rewrite the approved [requirements](../requirements/functional-requirements.md) or [roadmap](../roadmap.md) to silently adopt proposals.
 
 No favorites, recovery-token, second-factor, device or sync-event schema is claimed. UI translation/theme requirements need frontend checks, not an invented table. The static health response does not verify PostgreSQL or disk readiness.
 
 ## Verification boundary
 
-Document checks cover local relative links, requirement IDs, column/key consistency, diagram synchronization and Mermaid rendering. They do not execute SQL, prove lock correctness under load, benchmark indexes, migrate PostgreSQL, or implement permissions. The future acceptance scenarios explicitly require database and storage integration tests.
+Document checks cover local relative links, requirement IDs, column/key consistency, diagram synchronization and Mermaid rendering. Those document checks alone do not prove SQL behavior. The new ROLE/ACCOUNT integration tests and startup checks are recorded in setup.md; no load benchmark or permissions implementation is claimed. The future acceptance scenarios explicitly require database and storage integration tests.

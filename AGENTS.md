@@ -109,3 +109,14 @@ Essa lista é uma direção de aprendizado e não uma autorização para impleme
 - Explique como demonstrar a funcionalidade ou o documento e quais limitações permanecem. Mantenha o índice das aulas e o roteiro final coerentes com o estado do projeto.
 - Escreva o caderno em português e a documentação técnica em inglês. O repositório é público: não acrescente dados pessoais, caminhos locais, credenciais ou conversas.
 - A atualização didática não autoriza novas funcionalidades, mudanças de escopo, commit ou publicação além do pedido da sessão. As demais instruções deste arquivo continuam válidas.
+
+## Estado após a persistência inicial (2026-12-15)
+
+- A sincronização main → develop ocorreu pelo PR #5, com CI aprovada. A implementação de persistência ocorre em `feature/database-setup`; confira o estado real do Git ao retomar.
+- Spring Data JPA, driver PostgreSQL e Flyway estão configurados. V1/V2 criam somente ROLE/ACCOUNT; as demais 11 entidades são planejamento.
+- D01 e D05 foram aprovadas: unidades decimais (5.000.000.000 bytes de cota; 100.000.000 bytes por arquivo futuro) e e-mail ASCII normalizado em minúsculas, sem espaços externos e preservando pontos/+tags.
+- Consulte `docs/database/setup.md` para variáveis de ambiente, perfis, Windows/VS Code, testes isolados e limites de segurança. Não use o banco de desenvolvimento nos testes.
+- Flyway gerencia o esquema; Hibernate usa `ddl-auto=validate`. Não altere migrations já aplicadas em ambientes compartilhados; acrescente versões revisadas.
+- O endpoint health permanece estático. Ainda não existem cadastro, hashing de senhas, login, JWT, arquivos ou autorização por perfil.
+- Aulas 01–17 foram preservadas e 18–27 registram a implementação. Atualize a documentação com resultados reais, distinguindo validação local e execução remota.
+- A autorização desta etapa inclui commits locais na feature e somente o merge inicial de sincronização. Push/PR/merge da feature exigem autorização futura.
