@@ -22,6 +22,27 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    # Ephemeral test-only instance. Bind to loopback; never use trust for deployment.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: nexus_test
+          POSTGRES_DB: nexus_cloud_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - '127.0.0.1:5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U nexus_test -d nexus_cloud_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/nexus_cloud_test
+      TEST_DB_USERNAME: nexus_test
+      TEST_DB_PASSWORD: ''
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
