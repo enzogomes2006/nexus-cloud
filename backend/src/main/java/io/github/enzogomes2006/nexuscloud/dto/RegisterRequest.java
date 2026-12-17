@@ -19,4 +19,10 @@ public record RegisterRequest(
         @Size(min = 15, max = 128, message = "password must have between 15 and 128 characters")
         String password
 ) {
+    @Override
+    public String toString() {
+        return "RegisterRequest[displayName=" + displayName
+                + ", email=" + email
+                + ", password=[REDACTED]]";
+    }
 }
