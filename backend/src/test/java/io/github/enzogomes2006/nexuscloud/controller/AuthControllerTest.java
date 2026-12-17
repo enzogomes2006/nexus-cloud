@@ -93,4 +93,47 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.role").value("USER"))
                 .andExpect(jsonPath("$.quotaBytes").value(5_000_000_000L));
     }
+    @Test
+    void rejectsEmptyAndOverlongDisplayNames() throws Exception {
+        assertBadRequest("{\"displayName\":\"\",\"email\":\"reader@example.invalid\","
+                + "\"password\":\"123456789012345\"}");
+        assertBadRequest("{\"displayName\":\"" + "x".repeat(101)
+                + "\",\"email\":\"reader@example.invalid\",\"password\":\"123456789012345\"}");
+    }
+
+    @Test
+    void rejectsInvalidAndNonAsciiEmails() throws Exception {
+        assertBadRequest("{\"displayName\":\"Reader\",\"email\":\"not-an-email\","
+                + "\"password\":\"123456789012345\"}");
+        assertBadRequest("{\"displayName\":\"Reader\",\"email\":\"réader@example.invalid\","
+                + "\"password\":\"123456789012345\"}");
+    }
+
+    @Test
+    void rejectsEmptyShortAndOverlongPasswords() throws Exception {
+        for (String password : java.util.List.of("", "12345678901234", "x".repeat(129))) {
+            assertBadRequest("{\"displayName\":\"Reader\",\"email\":\"reader@example.invalid\","
+                    + "\"password\":\"" + password + "\"}");
+        }
+    }
+
+    @Test
+    void acceptsPasswordAtMaximumLength() throws Exception {
+        when(registrationService.register(any(RegisterRequest.class))).thenReturn(new RegisterResponse(
+                UUID.randomUUID(), "Reader", "reader@example.invalid", "USER", "ACTIVE", 5_000_000_000L, 0));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"displayName\":\"Reader\",\"email\":\"reader@example.invalid\","
+                                + "\"password\":\"" + "x".repeat(128) + "\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    private void assertBadRequest(String body) throws Exception {
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
+
 }

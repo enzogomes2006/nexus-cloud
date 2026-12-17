@@ -50,6 +50,7 @@ class RegistrationIntegrationTest {
                         .content("{\"displayName\":\"Reader\",\"email\":\"  " + email.toUpperCase()
                                 + " \",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNotEmpty())
                 .andExpect(jsonPath("$.email").value(email.toLowerCase()))
                 .andExpect(jsonPath("$.role").value("USER"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
@@ -64,6 +65,7 @@ class RegistrationIntegrationTest {
                 String.class, account.getId())).isEqualTo(RoleCode.USER.name());
         assertThat(account.getQuotaBytes()).isEqualTo(Account.INITIAL_QUOTA_BYTES);
         assertThat(account.getUsedBytes()).isZero();
+        assertThat(account.getReservedBytes()).isZero();
         assertThat(passwordEncoder.matches(password, readHash(account.getId()))).isTrue();
     }
 
