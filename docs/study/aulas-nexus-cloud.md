@@ -405,6 +405,8 @@ Em POO, dois métodos podem alterar o mesmo objeto compartilhado. No banco, duas
 
 **Como apresentar e limites.** Mostre a conexão 5433 e as duas migrations, sem projetar o arquivo de credenciais. Explique que dados persistentes sobrevivem ao encerramento do processo, mas disponibilidade após reiniciar depende de iniciá-lo novamente. Cadastro e autenticação dos usuários da API continuam pendentes.
 
+**Complemento das aulas 27–28 — publicação verificada.** Após autorização, publicamos a feature. O [Backend CI](https://github.com/enzogomes2006/nexus-cloud/actions/runs/49985973748) concluiu com sucesso no GitHub para o commit `2d6bd8e`, usando o serviço PostgreSQL. Isso acrescenta evidência remota à validação local; os relatos anteriores de CI ainda pendente pertencem à etapa anterior. O fluxo termina com PR para develop, sem merge automático.
+
 ## Roteiro de apresentação de um minuto
 
 O Nexus Cloud começou com uma API Java, um contrato JSON e testes. Modelei 13 entidades, mas implementei apenas ROLE e ACCOUNT nesta fase. Flyway versiona o esquema PostgreSQL, Hibernate valida o mapeamento e repositories persistem os objetos. A cota inicial usa 5 bilhões de bytes; e-mails são normalizados e protegidos por unicidade no banco. Executei 36 testes, incluindo concorrência, constraints e regressão do health, e iniciei o JAR duas vezes em uma instância isolada. A configuração de CI ganhou PostgreSQL e foi validada estaticamente; sua execução remota depende de um push autorizado. Cadastro e autenticação serão etapas próprias.

@@ -106,7 +106,7 @@ The updated baseline adds ROLE/ACCOUNT JPA repositories, Flyway V1/V2 and Postgr
 | RNF008 | Browser support | No table; browser testing | 0.5.0 planned | Chrome, Firefox, Edge smoke tests not executed |
 | RNF009 | Architecture | All persistence boundaries | Baseline partial; planned services/repositories | Controller, DTO, entities and repositories exist; business services and future database functions remain planned |
 | RNF010 | Automated testing | All feature data | Baseline partial; each future release | Context/health tests preserved; ROLE/ACCOUNT integration tests run locally; full T01–T12 flows remain planned |
-| RNF011 | Continuous integration | No database table; backend-ci.yml | Existing workflow inspected | Synchronization PR #5 CI passed; PostgreSQL service added locally; feature workflow execution awaits authorized push |
+| RNF011 | Continuous integration | No database table; backend-ci.yml | Existing workflow inspected | Synchronization PR #5 CI passed; PostgreSQL service added; feature push CI passed for 2d6bd8e (see setup.md) |
 | RNF012 | Deployment | No table; infrastructure | 0.9.0 planned | Clean Docker deployment not implemented/tested here |
 | RNF013 | Observability | AUDIT_LOG partly; metrics outside schema | 0.2/0.9 planned | T07/T10/T11: failed-upload events and service metrics; no runtime evidence |
 | RNF014 | Recovery | All metadata plus physical objects | 0.9.0 planned | T11: isolated coherent restore and digest/reference checks |

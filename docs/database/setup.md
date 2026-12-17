@@ -144,6 +144,8 @@ Coverage includes Flyway versions/checksums, the exact table subset and two seed
 
 ## GitHub Actions
 
+Update 2026-12-17: the authorized feature push triggered [Backend CI](https://github.com/enzogomes2006/nexus-cloud/actions/runs/49985973748), which completed successfully for commit `2d6bd8e` with PostgreSQL. The older verification record below describes the earlier local-only stage. No merge was performed.
+
 The [workflow](../../.github/workflows/backend-ci.yml) preserves its triggers, Java 25 Temurin, Maven cache, read-only repository permission, Linux wrapper permission and `clean verify` command. It adds a disposable `postgres:17` service, loopback port mapping, readiness health check and `TEST_DB_*` variables. No repository secret is required for this synthetic trust-authenticated container. The service is destroyed with the hosted job; never copy this authentication setting to deployment. See [GitHub service container documentation](https://docs.github.com/en/actions/tutorials/use-containerized-services/create-postgresql-service-containers).
 
 ## Verification record and limitations

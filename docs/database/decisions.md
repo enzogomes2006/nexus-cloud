@@ -48,7 +48,7 @@
 - Trash/sharing are scheduled at 0.6.0. Before that release, expose no deletion action that would silently bypass RN007–008. Reserve deletion columns/indexes when needed; do not pretend trash is already implemented in the MVP.
 - Version rows are needed for storage integrity at 0.3.0 even though history browsing/restoration are exposed only at 0.7.0. Start with one version per file.
 - The existing `/api/health` response is static. It cannot satisfy database/disk readiness or monthly availability measurement by itself.
-- The updated CI configuration includes a disposable PostgreSQL 17 service. Local tests verify the ROLE/ACCOUNT subset, not the full design. The new feature workflow has not run remotely because this branch has not been pushed.
+- The updated CI configuration includes a disposable PostgreSQL 17 service. Local tests verify the ROLE/ACCOUNT subset, not the full design. The PostgreSQL-backed feature workflow passed on GitHub for commit 2d6bd8e; see setup.md for the recorded run.
 
 ## Explicit future gaps
 
