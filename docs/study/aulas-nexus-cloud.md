@@ -1,19 +1,20 @@
 # Nexus Cloud • Caderno de estudo e apresentação
 
-**Edição 4 | Aulas 01–28 | Persistência e ambiente PostgreSQL local**
+**Edição 5 | Aulas 01–38 | Cadastro de usuários**
 
 Use este caderno para explicar o projeto de memória. Leia cada pergunta, responda em voz alta e depois confira o texto. A numeração organiza os temas estudados em sequência.
 
 ## O que consigo demonstrar hoje
 
-- **Implementado** — backend em Java 25 com Spring Boot, endpoint GET /api/health, retorno JSON, teste de contexto e teste HTTP simulado. O status e a versão são constantes.
-- **Verificado no histórico do projeto** — execução local, falha intencional do teste, integração do backend e da documentação na develop e execução bem-sucedida do Backend CI.
-- **Implementado e verificado nesta etapa** — PostgreSQL isolado, migrations ROLE/ACCOUNT, entidades e repositories; 36 testes aprovados e duas inicializações HTTP.
-- **Projetado** — núcleo completo de 13 entidades. Cadastro, login, arquivos e frontend continuam futuros. A nova CI com PostgreSQL está configurada localmente e aguarda publicação autorizada.
+- **Implementado** — backend em Java 25 com Spring Boot, endpoint GET /api/health e cadastro HTTP em POST /api/auth/register.
+- **Persistência** — migrations V1/V2, entidades e repositories para ROLE/ACCOUNT; migrations existentes foram preservadas.
+- **Cadastro** — e-mail ASCII normalizado com pontos e +tags preservados, role USER, status ACTIVE, cota inicial de 5 bilhões de bytes e senha armazenada com Argon2id.
+- **Verificação registrada** — 55 testes passaram na CI mais recente do PR #7; o build e as migrations V1/V2 foram aprovados no PostgreSQL isolado.
+- **Ainda futuro** — login, JWT, arquivos e frontend. O modelo conceitual tem 13 entidades, mas somente ROLE e ACCOUNT estão persistidas.
 
 ## Como interpretar este registro
 
-As aulas 01–13 foram importadas do material de estudo fornecido e preservadas. Seus relatos de experimentos anteriores pertencem a esse registro; não foram reexecutados nem independentemente confirmados nesta etapa documental. As aulas 14–17 preservam a etapa de modelagem e seus exemplos teóricos; decisões então pendentes foram aprovadas posteriormente quando indicado nas aulas 18–27. Estas novas aulas registram a persistência executada, sem reescrever o histórico. Não acrescente dados pessoais, caminhos locais, conversas ou segredos ao caderno público.
+As aulas 01–28 foram preservadas. As aulas 01–13 vieram do material de estudo anterior; seus relatos de experimentos pertencem àquele registro. As aulas 14–17 preservam a etapa de modelagem e seus exemplos teóricos; decisões então pendentes foram aprovadas posteriormente quando indicado nas aulas 18–27. As aulas 29–38 documentam a implementação e validação do cadastro. Não acrescente dados pessoais, caminhos locais, conversas ou segredos ao caderno público.
 
 ## Índice das aulas
 
@@ -409,9 +410,95 @@ Em POO, dois métodos podem alterar o mesmo objeto compartilhado. No banco, duas
 
 **Revisão do PR #6 — fallback de desenvolvimento.** Foi identificado que o profile dev ainda apontava para 5432 quando DB_URL não estava definida, embora o banco exclusivo esteja em 5433. Corrigimos o valor padrão para 5433 e os comandos de inspeção na documentação. Fallback é o valor usado na ausência de uma configuração explícita; DB_URL continua tendo prioridade. Testes e CI mantêm seus próprios destinos: trocar todas as portas indiscriminadamente quebraria o isolamento. Exercício resolvido: sem DB_URL no profile dev, o destino agora é nexus_cloud_dev em 5433; com DB_URL informada, prevalece o endereço fornecido.
 
+## Aula 29 — Arquitetura em camadas e Service
+
+**Objetivo e teoria.** Uma aplicação separa responsabilidades para que mudanças em HTTP, regras de negócio e persistência não fiquem misturadas. O controller traduz a requisição; o service executa o caso de uso; repositories e entidades representam o acesso e o domínio.
+
+**Exemplo no Nexus Cloud.** AuthController chama RegistrationService, que busca a role USER, codifica a senha e persiste uma conta. A injeção de dependências é feita pelo construtor, deixando claras as dependências necessárias.
+
+**Decisão.** Mantivemos somente as camadas que resolvem responsabilidades distintas, sem criar interfaces ou fábricas sem necessidade. **Exercício resolvido:** HTTP pertence ao controller; regra de cadastro, ao service; SQL, ao repository. **Pergunta de entrevista:** por que não colocar a regra de cadastro no controller? **Resposta:** para manter o controller enxuto e permitir testar o caso de uso sem depender de HTTP.
+
+## Aula 30 — DTOs de entrada e saída
+
+**Objetivo e teoria.** DTO significa Data Transfer Object: um objeto que define os dados que cruzam a API. Ele evita que a entidade de banco vire contrato público e reduz exposição acidental.
+
+**Exemplo.** RegisterRequest recebe nome, e-mail e senha; RegisterResponse devolve id, nome, e-mail, role, status, cota e uso. A senha não aparece na resposta, e RegisterRequest.toString() a oculta como [REDACTED], pois records geram toString() automaticamente.
+
+**Decisão.** O cliente não controla role, status nem cota por meio da entidade. **Exercício resolvido:** hash e senha pertencem ao armazenamento interno e nunca à resposta. **Pergunta de entrevista:** qual risco de aceitar uma entidade JPA como JSON de entrada? **Resposta:** o cliente poderia tentar alterar campos internos e o contrato ficaria acoplado ao esquema do banco.
+
+## Aula 31 — Bean Validation
+
+**Objetivo e teoria.** Bean Validation verifica condições declarativas antes de executar a regra. @NotBlank, @NotNull e @Size descrevem limites; um validator customizado verifica o formato canônico do e-mail.
+
+**Exemplo.** Nome é obrigatório e tem até 100 caracteres; e-mail precisa ser ASCII e válido; senha tem 15–128 caracteres. A senha não é aparada: espaços e caracteres especiais são aceitos.
+
+**Decisão.** O DTO fornece retorno 400 rápido, enquanto o banco ainda protege invariantes persistentes. **Exercício resolvido:** senha de 14 caracteres falha; senha de 128 passa; senha de 129 falha. **Pergunta de entrevista:** por que validar também no banco? **Resposta:** outras rotas de escrita podem não passar pelo mesmo DTO.
+
+## Aula 32 — Hash de senhas com Argon2id
+
+**Objetivo e teoria.** Hash adaptativo é uma transformação não reversível que aumenta o custo de tentativas automatizadas. Salt individual impede que senhas iguais gerem o mesmo hash.
+
+**Exemplo.** PasswordEncoderConfig usa Argon2PasswordEncoder de spring-security-crypto com Bouncy Castle. matches confere uma senha sem descriptografar o hash. Nenhum starter de segurança é habilitado, portanto não aparece autenticação automática antes do login.
+
+**Decisão.** A senha recebida não é normalizada nem registrada. **Exercício resolvido:** dois hashes da mesma senha são diferentes e ambos validam com matches. **Pergunta de entrevista:** por que não usar SHA-256 diretamente para senha? **Resposta:** SHA-256 é rápido e facilita ataques por tentativa; Argon2id usa custo de memória e tempo.
+
+## Aula 33 — Implementação do cadastro
+
+**Objetivo e teoria.** Um endpoint conecta o contrato HTTP ao caso de uso e transforma o resultado em uma resposta estável.
+
+**Exemplo.** POST /api/auth/register recebe displayName, email e password. Com sucesso, responde 201 Created com UUID e os dados públicos da conta.
+
+**Decisão.** O servidor define UUID, role USER, status ACTIVE, cota de 5.000.000.000 bytes e contadores zero. O serviço normaliza o e-mail antes da consulta e preserva pontos e +tags. **Exercício resolvido:** " Reader+tag@EXAMPLE.invalid " vira "reader+tag@example.invalid". **Pergunta de entrevista:** por que devolver 201? **Resposta:** porque uma nova conta foi criada com sucesso.
+
+## Aula 34 — Transações com @Transactional
+
+**Objetivo e teoria.** Uma transação agrupa leituras e gravações; ou a operação conclui, ou o banco reverte suas alterações. Isso evita conta parcialmente criada.
+
+**Exemplo.** RegistrationService.register está anotado com @Transactional. A consulta da role e a gravação da conta participam da operação. saveAndFlush envia a inserção ao PostgreSQL durante a chamada e permite traduzir a violação de unicidade no mesmo fluxo.
+
+**Decisão.** O pre-check de e-mail melhora a mensagem, mas não substitui a constraint única, pois duas requisições simultâneas podem passar pela consulta. **Exercício resolvido:** se a inserção falhar, a conta não fica parcialmente persistida. **Pergunta de entrevista:** por que a transação não elimina a necessidade de UNIQUE? **Resposta:** transações isoladas ainda precisam de uma regra atômica no banco para garantir unicidade concorrente.
+
+## Aula 35 — Tratamento global de exceções
+
+**Objetivo e teoria.** Uma API deve traduzir erros internos para status e corpos previsíveis sem revelar detalhes de implementação.
+
+**Exemplo.** GlobalExceptionHandler usa @RestControllerAdvice e ProblemDetail (RFC 9457): validação e JSON incorreto viram 400; e-mail repetido vira 409; falhas inesperadas viram 500 genérico.
+
+**Decisão.** Somente SQLSTATE 23505 ligado à constraint uq_accounts_email é duplicidade. Outras falhas de integridade não são confundidas com e-mail repetido. **Exercício resolvido:** violação de chave estrangeira não deve responder 409 de e-mail. **Pergunta de entrevista:** por que não retornar a mensagem SQL? **Resposta:** ela pode expor esquema, dados e detalhes sensíveis do servidor.
+
+## Aula 36 — Testes unitários com Mockito
+
+**Objetivo e teoria.** Um teste unitário controla dependências para verificar uma regra isoladamente. Mockito cria substitutos para repositories e PasswordEncoder.
+
+**Exemplo.** RegistrationServiceTest verifica role, normalização, rejeição antecipada de duplicidade e tratamento restrito da constraint única. O teste de RegisterRequest garante que toString() não contém a senha original.
+
+**Decisão.** Mocks aceleram o teste do service, mas não provam que PostgreSQL ou migrations funcionam. **Exercício resolvido:** simule um e-mail já existente e confira que o encoder não é chamado. **Pergunta de entrevista:** o que um mock deixa de verificar? **Resposta:** o comportamento real de SQL, constraints e mapeamento JPA.
+
+## Aula 37 — Testes de integração e concorrência
+
+**Objetivo e teoria.** Teste de integração inicia componentes reais para verificar as fronteiras entre aplicação, JPA, Flyway e PostgreSQL. Concorrência precisa ser testada com transações e conexão reais.
+
+**Exemplo.** RegistrationIntegrationTest executa migrations em PostgreSQL isolado, persiste a conta e confere role, defaults, hash e endpoint health. Duas threads tentam cadastrar variantes do mesmo e-mail; a constraint garante que apenas uma vence.
+
+**Decisão.** Testes usam instância isolada e nunca o banco permanente de desenvolvimento. **Exercício resolvido:** duas chamadas simultâneas resultam em uma conta e um conflito. **Pergunta de entrevista:** por que um teste sequencial não prova concorrência? **Resposta:** porque não reproduz o intervalo em que ambas as requisições passam pelo pre-check.
+
+## Aula 38 — Testando a API pelo Postman
+
+**Objetivo e teoria.** Um cliente HTTP permite conferir contrato, status e serialização sem escrever uma interface web.
+
+**Passos.** No Postman, crie uma requisição POST http://localhost:8080/api/auth/register, selecione Body > raw > JSON e envie:
+{
+  "displayName": "Reader",
+  "email": "reader+demo@example.invalid",
+  "password": "uma senha de demonstração"
+}
+O resultado esperado é 201 Created, role USER, status ACTIVE e cota 5000000000. Repetir o e-mail retorna 409; senha curta ou JSON inválido retorna 400. Não envie role ou quotaBytes para escolher privilégios: esses campos são definidos pelo servidor.
+
+**Limite seguro.** Use apenas ambiente e dados sintéticos; não cole credenciais locais nem senhas reais em capturas ou exemplos públicos. **Exercício resolvido:** compare uma resposta 201 e uma 409 sem mostrar senha ou hash. **Pergunta de entrevista:** o que o Postman valida que um teste unitário do service não valida? **Resposta:** comunicação HTTP, parsing JSON, status e formato serializado da resposta.
+
 ## Roteiro de apresentação de um minuto
 
-O Nexus Cloud começou com uma API Java, um contrato JSON e testes. Modelei 13 entidades, mas implementei apenas ROLE e ACCOUNT nesta fase. Flyway versiona o esquema PostgreSQL, Hibernate valida o mapeamento e repositories persistem os objetos. A cota inicial usa 5 bilhões de bytes; e-mails são normalizados e protegidos por unicidade no banco. Executei 36 testes, incluindo concorrência, constraints e regressão do health, e iniciei o JAR duas vezes em uma instância isolada. A configuração de CI ganhou PostgreSQL e foi validada estaticamente; sua execução remota depende de um push autorizado. Cadastro e autenticação serão etapas próprias.
+O Nexus Cloud começou com uma API Java, um contrato JSON e testes. Modelei 13 entidades, mas implementei apenas ROLE e ACCOUNT nesta fase. Flyway versiona o esquema PostgreSQL, Hibernate valida o mapeamento e repositories persistem os objetos. A cota inicial usa 5 bilhões de bytes; e-mails são normalizados e protegidos por unicidade no banco. O cadastro agora separa controller, DTO, service e entidade, usa Argon2id e traduz erros para ProblemDetail. Executei 49 testes, incluindo concorrência, constraints, cadastro e regressão do health, e iniciei o JAR duas vezes em uma instância isolada. Login, JWT e frontend continuam etapas futuras.
 
 ## Modelo para cada próxima aula
 
