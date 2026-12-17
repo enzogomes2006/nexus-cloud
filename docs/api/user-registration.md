@@ -56,7 +56,7 @@ Only the database constraint named `uq_accounts_email` is translated to `409`; o
 
 ## Implementation notes
 
-`AuthController` handles HTTP, `RegistrationService` owns the transaction and registration rules, repositories access persistence, and `PasswordEncoderConfig` exposes Argon2id through `spring-security-crypto`. Spring Security authentication is intentionally not enabled in this stage.
+`AuthController` handles HTTP, `RegistrationService` owns the transaction and registration rules, repositories access persistence, and `PasswordEncoderConfig` exposes Argon2id through `spring-security-crypto`. `RegisterRequest.toString()` redacts the password so routine diagnostics cannot expose it. Spring Security authentication is intentionally not enabled in this stage.
 
 The service performs an early duplicate check for a clear domain error, but the database unique constraint remains authoritative for concurrent requests. The fixed `USER` role, `ACTIVE` status, initial decimal quota of 5,000,000,000 bytes, zero counters, and UUID identity are assigned by the server/entity model.
 
