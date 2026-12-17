@@ -142,3 +142,15 @@ Essa lista é uma direção de aprendizado e não uma autorização para impleme
 - O autor autorizou corrigir o fallback dev para 5433, testar, publicar e integrar o PR #6 exclusivamente na develop após todas as verificações aprovadas. A main deve permanecer inalterada.
 - Depois do merge, atualizar a develop local e criar `feature/user-registration`. A criação dessa branch não autoriza implementar cadastro; aguarde o próximo comando.
 - Preserve as portas independentes dos testes e da CI. DB_URL explícita prevalece sobre o fallback do profile dev.
+
+## Estado da etapa de cadastro de usuários (2026-12-17)
+
+- A branch de trabalho é `feature/user-registration`, criada a partir da `develop` atualizada após o PR #6.
+- O cadastro inicial está implementado em `POST /api/auth/register`, sem habilitar login, JWT, filtros de autenticação, autorização ou frontend.
+- A separação atual é `AuthController` → `RegistrationService` → repositories/entities. `RegisterRequest` e `RegisterResponse` são DTOs; a resposta nunca expõe entidade, senha ou hash.
+- E-mails são ASCII, aparados nas extremidades, convertidos para minúsculas com `Locale.ROOT`, preservando pontos e `+tags`. Duplicidade é protegida por `uq_accounts_email`, inclusive em concorrência.
+- O servidor atribui role `USER`, status `ACTIVE`, UUID, cota decimal inicial de 5.000.000.000 bytes e contadores zero. Senhas aceitam espaços/especiais e têm 15–128 caracteres; o armazenamento usa Argon2id via `spring-security-crypto` e Bouncy Castle.
+- `GlobalExceptionHandler` usa ProblemDetail: 400 para entrada inválida, 409 para e-mail duplicado e 500 genérico para falhas não classificadas. Somente a constraint de e-mail é traduzida para conflito.
+- A cobertura inclui testes unitários, MVC e integração PostgreSQL. A última execução isolada passou em 49 testes, e o smoke test iniciou o JAR duas vezes com as migrations V1/V2 e o health endpoint.
+- A documentação técnica está em `docs/api/user-registration.md`; as aulas 29–38 registram DTOs, validação, normalização, Argon2id, transações, concorrência, ProblemDetail, testes e demonstração segura. As aulas anteriores foram preservadas.
+- Commits, push e Pull Request desta etapa estão autorizados pelo pedido atual; merge continua proibido. Não altere `main` nem migrations aplicadas. Ao finalizar, apresente apenas resumo no chat.

@@ -409,9 +409,89 @@ Em POO, dois métodos podem alterar o mesmo objeto compartilhado. No banco, duas
 
 **Revisão do PR #6 — fallback de desenvolvimento.** Foi identificado que o profile dev ainda apontava para 5432 quando DB_URL não estava definida, embora o banco exclusivo esteja em 5433. Corrigimos o valor padrão para 5433 e os comandos de inspeção na documentação. Fallback é o valor usado na ausência de uma configuração explícita; DB_URL continua tendo prioridade. Testes e CI mantêm seus próprios destinos: trocar todas as portas indiscriminadamente quebraria o isolamento. Exercício resolvido: sem DB_URL no profile dev, o destino agora é nexus_cloud_dev em 5433; com DB_URL informada, prevalece o endereço fornecido.
 
+## Aula 29 — Fronteiras da API e DTOs
+
+**Objetivo e teoria.** Controller traduz HTTP para uma chamada de aplicação. DTO (Data Transfer Object) representa o contrato da fronteira; entidade representa persistência. Separá-los evita expor campos internos por acidente.
+
+**Prática.** `AuthController` recebe `RegisterRequest` e devolve `RegisterResponse` com `201 Created`. O record torna o DTO imutável e explícito. A resposta não contém senha, hash ou entidade JPA.
+
+**Decisão.** Não usamos a entidade como `@RequestBody` nem como resposta. Isso reduz acoplamento e impede que campos como role e quota sejam controlados pelo cliente. **Exercício:** liste três campos que jamais deveriam aparecer na resposta; resposta: senha, hash e credenciais de infraestrutura.
+
+## Aula 30 — Validação de entrada
+
+**Objetivo e teoria.** Validação rejeita dados inválidos antes da regra de negócio. `@NotBlank`, `@Size` e um constraint customizado expressam invariantes próximas do DTO; isso é diferente de constraint de banco, que protege toda origem de escrita.
+
+**Prática.** `RegisterRequest` exige nome, e-mail e senha entre 15 e 128 caracteres. `CanonicalEmailValidator` permite espaços externos para que a normalização seja aplicada, mas rejeita Unicode e formato inválido.
+
+**Decisão.** A validação HTTP melhora o feedback, mas não substitui o banco. **Erro real:** importar os pacotes antigos de `WebMvcTest` e `MockBean` falhou no Boot 4.2; foram usados os pacotes atuais e `MockitoBean`. **Exercício:** explique por que uma senha com espaço interno deve continuar válida.
+
+## Aula 31 — Normalização e unicidade de e-mail
+
+**Objetivo e teoria.** Canonicalização transforma representações equivalentes em uma forma única. `trim` remove somente bordas permitidas; lowercase usa `Locale.ROOT`; pontos e `+tag` continuam significativos.
+
+**Prática.** O DTO valida e o serviço normaliza novamente antes do repository. A coluna `accounts.email` e a constraint `uq_accounts_email` garantem unicidade persistente.
+
+**Decisão.** Não aplicamos regras de provedor, como remover pontos do Gmail. **Exercício:** ` Reader+tag@EXAMPLE.invalid ` vira `reader+tag@example.invalid`; `first.last` não vira `firstlast`.
+
+## Aula 32 — Hash adaptativo com Argon2id
+
+**Objetivo e teoria.** Hash de senha é uma transformação de mão única com custo ajustável; criptografia reversível não é adequada. Argon2id usa memória, tempo e paralelismo para dificultar ataques offline.
+
+**Prática.** `PasswordEncoderConfig` expõe `Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()` usando somente o módulo crypto. Bouncy Castle fornece o provedor necessário. A senha nunca é registrada nem armazenada em claro; o teste verifica `matches` contra o hash persistido.
+
+**Decisão.** Não habilitamos o filtro de autenticação do Spring Security nesta etapa e não usamos SHA-256 para senha. **Exercício:** diferencie SHA-256 para deduplicação futura de arquivos e Argon2id para credenciais.
+
+## Aula 33 — Serviço transacional e regra de domínio
+
+**Objetivo e teoria.** Service coordena objetos e repositories; transaction agrupa a operação para commit ou rollback. O controller não deve conhecer detalhes de role, hash ou SQL.
+
+**Prática.** `RegistrationService` busca o role USER, codifica a senha, cria `Account` e usa `saveAndFlush`. A entidade fornece ACTIVE, cota inicial e contadores zero; o cliente não escolhe esses valores.
+
+**Decisão.** A criação de uma conta fica em uma unidade transacional. **Exercício:** identifique no fluxo a responsabilidade de cada camada: controller (HTTP), service (caso de uso), entity (invariantes) e repository (persistência).
+
+## Aula 34 — Concorrência e constraint única
+
+**Objetivo e teoria.** Um pre-check evita trabalho desnecessário, mas duas requisições podem passar por ele ao mesmo tempo. A constraint única no banco é a autoridade concorrente.
+
+**Prática.** O service captura somente SQLSTATE 23505 associado a `uq_accounts_email` e traduz para `DuplicateEmailException`. Outras violações continuam erro interno. O teste com duas threads confirma exatamente uma conta.
+
+**Decisão.** Não usamos lock global, pois a unicidade é uma propriedade do dado e escala melhor. **Exercício:** explique por que “consultar e depois inserir” sem UNIQUE não é seguro.
+
+## Aula 35 — ProblemDetail e tratamento de erros
+
+**Objetivo e teoria.** Um contrato de erro consistente permite que clientes tratem status sem interpretar mensagens arbitrárias. `ProblemDetail` segue RFC 9457 e separa status, detalhe e propriedades.
+
+**Prática.** `GlobalExceptionHandler` converte validação em 400, duplicidade em 409 e falhas inesperadas em 500 genérico. JSON malformado não chega ao service e também retorna 400.
+
+**Decisão.** Não devolvemos stack trace, SQL, constraint interna ou hash. **Exercício:** associe cada caso: JSON inválido → 400; e-mail existente → 409; falha de banco não relacionada ao e-mail → 500.
+
+## Aula 36 — Testes unitários, MVC e integração
+
+**Objetivo e teoria.** Testes unitários isolam decisões; MVC testa serialização/HTTP; integração testa Spring, JPA, Flyway e PostgreSQL reais. Cada camada responde uma pergunta diferente.
+
+**Prática.** `RegistrationServiceTest` usa Mockito para pre-check e tradução de constraint. `AuthControllerTest` cobre 201, 400, 409 e ausência de segredos. `RegistrationIntegrationTest` persiste, verifica Argon2, defaults, duplicidade e concorrência.
+
+**Resultado real.** A execução isolada final passou em 49 testes, sem falhas, erros ou ignorados, com BUILD SUCCESS. **Exercício:** explique por que um mock de repository não prova que a migration criou a coluna correta.
+
+## Aula 37 — Dependências e compatibilidade do Spring Boot 4.2
+
+**Objetivo e teoria.** Uma dependência direta precisa estar no escopo correto e ter versão compatível com o BOM. APIs de teste podem mudar entre versões maiores.
+
+**Prática.** O POM adicionou `spring-security-crypto` e `bcprov-jdk18on` para Argon2id; o parent controla Spring. O teste usa `org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest` e `MockitoBean` do Spring Test 7.
+
+**Erro real e solução.** O primeiro `test-compile` falhou porque os pacotes Boot 3 não existem no Boot 4.2. A inspeção dos JARs mostrou os novos pacotes; os imports foram corrigidos e a compilação passou.
+
+## Aula 38 — Demonstração segura do cadastro
+
+**Objetivo e teoria.** Uma demonstração deve provar o comportamento sem expor segredos ou dados pessoais. Reprodutibilidade exige ambiente de teste isolado e evidência verificável.
+
+**Prática.** O endpoint é demonstrado com e-mail sintético, `POST /api/auth/register`, resposta 201 e consulta controlada dos defaults. `Test-Postgres.ps1 -SmokeTest` cria cluster temporário, executa migrations/testes e inicia o JAR duas vezes; a instância dev 5433 não é usada.
+
+**Limitações e próximo passo.** Não há login, JWT, autorização, recuperação de senha ou frontend. O próximo exercício é revisar o contrato e desenhar casos de autenticação antes de codificá-los. Nunca exiba `development.env`, senhas, hashes ou logs com credenciais.
+
 ## Roteiro de apresentação de um minuto
 
-O Nexus Cloud começou com uma API Java, um contrato JSON e testes. Modelei 13 entidades, mas implementei apenas ROLE e ACCOUNT nesta fase. Flyway versiona o esquema PostgreSQL, Hibernate valida o mapeamento e repositories persistem os objetos. A cota inicial usa 5 bilhões de bytes; e-mails são normalizados e protegidos por unicidade no banco. Executei 36 testes, incluindo concorrência, constraints e regressão do health, e iniciei o JAR duas vezes em uma instância isolada. A configuração de CI ganhou PostgreSQL e foi validada estaticamente; sua execução remota depende de um push autorizado. Cadastro e autenticação serão etapas próprias.
+O Nexus Cloud começou com uma API Java, um contrato JSON e testes. Modelei 13 entidades, mas implementei apenas ROLE e ACCOUNT nesta fase. Flyway versiona o esquema PostgreSQL, Hibernate valida o mapeamento e repositories persistem os objetos. A cota inicial usa 5 bilhões de bytes; e-mails são normalizados e protegidos por unicidade no banco. O cadastro agora separa controller, DTO, service e entidade, usa Argon2id e traduz erros para ProblemDetail. Executei 49 testes, incluindo concorrência, constraints, cadastro e regressão do health, e iniciei o JAR duas vezes em uma instância isolada. Login, JWT e frontend continuam etapas futuras.
 
 ## Modelo para cada próxima aula
 
