@@ -21,14 +21,20 @@ $listener.Start()
 $databasePort = $listener.LocalEndpoint.Port
 $listener.Stop()
 $savedEnvironment = @{}
-$environmentNames = @('TEST_DB_URL', 'TEST_DB_USERNAME', 'TEST_DB_PASSWORD', 'DB_URL', 'DB_USERNAME', 'DB_PASSWORD', 'SPRING_PROFILES_ACTIVE')
+$environmentNames = @('TEST_DB_URL', 'TEST_DB_USERNAME', 'TEST_DB_PASSWORD', 'DB_URL', 'DB_USERNAME', 'DB_PASSWORD', 'SPRING_PROFILES_ACTIVE', 'PGPASSWORD')
 foreach ($name in $environmentNames) { $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 $databaseStarted = $false
 $app = $null
 try {
-    # Trust is confined to a NEW disposable cluster listening on loopback only.
-    # Never change authentication on an existing PostgreSQL installation.
-    & (Join-Path $PostgresBin 'initdb.exe') -D $cluster -U nexus_test -A trust --encoding=UTF8 --locale=C
+    # Use password authentication even in the isolated local test cluster.
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    & icacls.exe $temporaryRoot /inheritance:r /grant:r "${identity}:(OI)(CI)F" 'SYSTEM:(OI)(CI)F' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not restrict test directory access' }
+    $testPassword = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    $passwordFile = Join-Path $temporaryRoot 'password.txt'
+    [IO.File]::WriteAllText($passwordFile, $testPassword, [Text.UTF8Encoding]::new($false))
+    $env:PGPASSWORD = $testPassword
+    & (Join-Path $PostgresBin 'initdb.exe') -D $cluster -U nexus_test -A scram-sha-256 --encoding=UTF8 --locale=C --pwfile=$passwordFile
     if ($LASTEXITCODE -ne 0) { throw 'Could not initialize isolated PostgreSQL' }
     @"
 listen_addresses = '127.0.0.1'
@@ -47,7 +53,7 @@ log_min_error_statement = panic
     if ($LASTEXITCODE -ne 0) { throw 'Could not query isolated server' }
     $env:TEST_DB_URL = "jdbc:postgresql://127.0.0.1:$databasePort/nexus_cloud_test"
     $env:TEST_DB_USERNAME = 'nexus_test'
-    $env:TEST_DB_PASSWORD = ''
+    $env:TEST_DB_PASSWORD = $testPassword
     $env:SPRING_PROFILES_ACTIVE = 'test'
     Push-Location $backend
     try {
@@ -60,7 +66,7 @@ log_min_error_statement = panic
         if ($LASTEXITCODE -ne 0) { throw 'Could not create isolated smoke database' }
         $env:DB_URL = "jdbc:postgresql://127.0.0.1:$databasePort/nexus_cloud_smoke"
         $env:DB_USERNAME = 'nexus_test'
-        $env:DB_PASSWORD = ''
+        $env:DB_PASSWORD = $testPassword
         $env:SPRING_PROFILES_ACTIVE = 'dev'
         $java = (Get-Command java -ErrorAction Stop).Source
         $jar = Get-ChildItem -LiteralPath (Join-Path $backend 'target') -Filter '*.jar' | Select-Object -First 1

@@ -2,6 +2,30 @@
 
 [Database index](README.md) · [Approved decisions](decisions.md) · [Study lessons 18–27](../study/aulas-nexus-cloud.md)
 
+
+## Permanent local development — 2026-12-17
+
+The process listening on port 5432 belongs to a separate existing cluster. Authentication was unavailable, so its database names could not be enumerated. Its PostgreSQL 17 data directory and database subdirectories were found and preserved. No passwords, configuration, services or data in that cluster were changed.
+
+Using the existing PostgreSQL 17.12 binaries, a new cluster was initialized at `%LOCALAPPDATA%\NexusCloud\postgresql\data`, listening exclusively on `127.0.0.1:5433`. It uses SCRAM-SHA-256, with no trust entries. `nexus_cloud_dev` is owned by the dedicated login `nexus_dev`, which is neither superuser nor allowed to create databases/roles. A separate `nexus_admin` bootstraps this cluster only.
+
+Credentials are outside the repository: `%LOCALAPPDATA%\NexusCloud\development.env` contains application environment settings; the separate administrative password is in `%LOCALAPPDATA%\NexusCloud\postgresql\admin-password.txt`. The directory ACL grants access only to the current Windows user and SYSTEM. These local files contain secrets: do not display, commit or share them. Application startup does not use the administrative identity.
+
+From the repository root:
+
+```powershell
+.\backend\scripts\Start-DevDatabase.ps1
+.\backend\scripts\Import-Env.ps1 -Path "$env:LOCALAPPDATA\NexusCloud\development.env"
+Set-Location backend
+.\mvnw.cmd spring-boot:run
+```
+
+The startup script only starts the already provisioned Nexus Cloud cluster. It refuses an occupied port and does not initialize, delete or reset databases. No Windows service or scheduled startup was installed; rerun the first command after a Windows restart. The data directory is persistent even while the server is stopped. For Java debugging in VS Code, use `"envFile": "${env:LOCALAPPDATA}/NexusCloud/development.env"` in the local launch configuration.
+
+To register this existing instance in pgAdmin: choose an arbitrary display name, host `127.0.0.1`, port `5433`, maintenance database `nexus_cloud_dev`, username `nexus_dev`, and enter the password locally. Registering a connection does not create another database. Do not use the cluster administrator for application development.
+
+Observed validation: password login succeeds; passwordless login is rejected. V1/V2 applied successfully to the new development database; two application startups passed Hibernate validation and returned the health JSON. USER/ADMIN were present and accounts was empty. The isolated native test runner also passed all 36 tests after switching it from trust to SCRAM authentication. Existing migrations and application behavior were unchanged.
+
 ## Implemented scope
 
 Only `roles` and `accounts` exist, plus Flyway's own history table. This is a persistence foundation, not registration, login or authorization. The health contract is unchanged and still reports static application information.
@@ -63,7 +87,7 @@ CREATE ROLE nexus_dev LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE;
 CREATE DATABASE nexus_cloud_dev OWNER nexus_dev ENCODING 'UTF8';
 ```
 
-`\password` prompts without embedding a secret in SQL history. The development owner can migrate its own new database; production should separate migration ownership from a restricted runtime role, with reviewed grants. Production/TLS/deployment configuration is outside this stage. No persistent development database or user was provisioned automatically in this task.
+`\password` prompts without embedding a secret in SQL history. The development owner can migrate its own new database; production should separate migration ownership from a restricted runtime role, with reviewed grants. Production/TLS/deployment configuration is outside this stage. The initial validation did not provision development. The subsequent 2026-12-17 setup below created an isolated permanent cluster without changing the existing instance.
 
 ## Environment and profiles on Windows
 
@@ -79,7 +103,7 @@ Set-Location backend
 
 The [loader](../../backend/scripts/Import-Env.ps1) sets process environment variables without executing or printing their values. Its format is literal `NAME=value`, without quotes, `export`, interpolation or inline comments. `=` inside values is preserved. Variables are inherited only by processes started from that terminal; opening a different terminal requires loading again. Do not use `setx` for project secrets. Never print the whole environment or commit `.env`.
 
-Default configuration requires `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. Select `SPRING_PROFILES_ACTIVE=dev` for development; it supplies only the conventional loopback URL and a smaller pool, never a password. Tests explicitly select the `test` profile and use only `TEST_DB_*`; no fallback to development credentials exists. `TEST_DB_PASSWORD` may be empty only for the isolated trust-authenticated test instances described below.
+Default configuration requires `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`. Select `SPRING_PROFILES_ACTIVE=dev` for development; it supplies only the conventional loopback URL and a smaller pool, never a password. Tests explicitly select the `test` profile and use only `TEST_DB_*`; no fallback to development credentials exists. `TEST_DB_PASSWORD` is generated by the native runner; only the ephemeral GitHub service currently uses an empty password with trust authentication.
 
 For VS Code, open the repository root and merge this entry into your **local ignored** `.vscode/launch.json`; preserve existing entries:
 
@@ -106,7 +130,7 @@ From the repository root, using installed PostgreSQL 17 binaries:
 
 For another installation location, pass `-PostgresBin '<your PostgreSQL bin directory>'` or set `PG_BIN`. The script checks executables, creates a unique temporary cluster, chooses a free loopback port, creates `nexus_cloud_test`, runs `mvnw.cmd --batch-mode clean verify`, and stops only its own processes in `finally`. Logs/data are retained at the printed temporary path for diagnosis; it does not delete existing databases or recursively remove directories.
 
-The disposable cluster uses trust authentication **only on 127.0.0.1 for synthetic tests**, not on the existing development server. It briefly accepts local OS processes; run it only on your trusted workstation. The script restores previous process environment values. A rare race for its free port causes failure, not fallback to another server.
+The native disposable cluster now uses SCRAM-SHA-256 with a generated password stored in a temporary directory restricted to the current Windows user and SYSTEM. It listens on loopback only. Its credentials are passed through process environment variables, without printing them. The script restores previous process environment values. A rare race for its free port causes failure, not fallback to another server.
 
 Alternatively, provision a separate empty local PostgreSQL database named exactly `nexus_cloud_test`, set `TEST_DB_URL`, `TEST_DB_USERNAME`, `TEST_DB_PASSWORD`, then run inside `backend`:
 

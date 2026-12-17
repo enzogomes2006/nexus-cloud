@@ -1,6 +1,6 @@
 # Nexus Cloud • Caderno de estudo e apresentação
 
-**Edição 3 | Aulas 01–27 | Modelagem e persistência inicial com PostgreSQL**
+**Edição 4 | Aulas 01–28 | Persistência e ambiente PostgreSQL local**
 
 Use este caderno para explicar o projeto de memória. Leia cada pergunta, responda em voz alta e depois confira o texto. A numeração organiza os temas estudados em sequência.
 
@@ -44,6 +44,7 @@ As aulas 01–13 foram importadas do material de estudo fornecido e preservadas.
 - 25 — Repositories e persistência
 - 26 — Testes de integração
 - 27 — Integração do PostgreSQL com GitHub Actions
+- 28 — Instância permanente e autenticação local
 
 ## Aula 01 — Como o Maven sabe o que construir?
 
@@ -382,6 +383,27 @@ Em POO, dois métodos podem alterar o mesmo objeto compartilhado. No banco, duas
 
 **Exercício resolvido.** Um build local passou e o workflow foi editado. Podemos dizer que a CI nova passou? Não: podemos afirmar validação local e aguardar a execução remota. **Entrevista.** Por que esperar a prontidão do banco? O container pode estar iniciado antes de aceitar conexões; começar os testes antes gera falhas de inicialização. **Apresentação.** Mostre o bloco de serviço e o comando Maven, explique o limite da evidência e use o GitHub Desktop para revisar os commits locais antes de solicitar a publicação.
 
+
+
+## Aula 28 — Instância permanente e autenticação local
+
+**Objetivo e teoria.** Diferenciar programa instalado, processo, serviço Windows e cluster. O executável PostgreSQL pode administrar vários diretórios de dados, em portas diferentes. Um processo não precisa estar registrado como serviço. O pgAdmin é um cliente: uma lista vazia de servidores cadastrados não comprova ausência de bancos no disco.
+
+**Diagnóstico real.** A porta 5432 pertencia a um processo PostgreSQL 17 com diretório de outro ambiente. A consulta sem senha não autenticou, e o catálogo de bancos não pôde ser enumerado. A decisão foi preservar esse processo, seus arquivos e dados. Não redefinimos a senha nem relaxamos sua autenticação.
+
+**Implementação.** Usamos os binários já instalados para criar um cluster exclusivo na porta 5433. `initdb -A scram-sha-256` estabeleceu autenticação por senha. O banco `nexus_cloud_dev` pertence ao login `nexus_dev`, sem superusuário, criação de bancos ou criação de perfis. A identidade administrativa é separada. SCRAM verifica a senha por um protocolo de desafio e resposta; não é o mecanismo de hashing de futuras senhas dos usuários da API.
+
+**Configuração e comandos.** As credenciais geradas ficam fora do repositório, em `%LOCALAPPDATA%\NexusCloud`, com permissão de acesso limitada ao usuário Windows e SYSTEM. Da raiz, execute `.\backend\scripts\Start-DevDatabase.ps1`, depois `.\backend\scripts\Import-Env.ps1 -Path "$env:LOCALAPPDATA\NexusCloud\development.env"`. Dentro de backend, `.\mvnw.cmd spring-boot:run` inicia a API com essas variáveis. Em POO, as entidades continuam iguais: alterar a conexão não muda o significado de Account e Role.
+
+**Decisão e alternativa.** Uma instância separada evita interferência no ambiente existente e reutiliza a instalação, sem reinstalar programas. Não criamos um serviço automático do Windows: após reiniciar o computador, o script deve iniciar novamente o banco. Os dados permanecem no disco. O runner nativo de testes também passou a gerar senha SCRAM em vez de usar trust; as aulas anteriores preservam o registro histórico da implementação inicial.
+
+**Resultados observados.** Login com senha funcionou e sem senha foi rejeitado. Flyway aplicou V1/V2 no banco permanente; Hibernate validou as entidades. A aplicação iniciou duas vezes e respondeu ao health. Foram repetidos os 36 testes em banco isolado, com zero falhas, erros ou testes ignorados e BUILD SUCCESS. Nenhuma conta de negócio foi criada.
+
+**Exercício resolvido.** Não existe serviço PostgreSQL em `sc query`, mas 5432 responde: isso é contraditório? Não. Um aplicativo pode ter iniciado postgres.exe diretamente. Identifique o PID e o argumento `-D` antes de escolher onde conectar. Não apague o diretório por desconhecer sua origem.
+
+**Entrevista.** Por que a aplicação não usa o administrador do cluster? Para reduzir privilégios e o impacto de falhas. O proprietário do banco de desenvolvimento ainda pode migrar seu próprio esquema; produção deve separar migração e execução com permissões revisadas.
+
+**Como apresentar e limites.** Mostre a conexão 5433 e as duas migrations, sem projetar o arquivo de credenciais. Explique que dados persistentes sobrevivem ao encerramento do processo, mas disponibilidade após reiniciar depende de iniciá-lo novamente. Cadastro e autenticação dos usuários da API continuam pendentes.
 
 ## Roteiro de apresentação de um minuto
 

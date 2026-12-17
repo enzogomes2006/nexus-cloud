@@ -128,3 +128,11 @@ Essa lista é uma direção de aprendizado e não uma autorização para impleme
 - Ao finalizar, apresente apenas um resumo objetivo no próprio chat: o que foi implementado, resultado dos testes, commit realizado (ou informe se não houve), link do Pull Request quando existir, pendências relevantes e próximo passo recomendado.
 - Evite repetir informações já conhecidas. A manutenção da documentação do projeto não deve gerar um relatório externo adicional.
 - Continue usando Conventional Commits nos commits autorizados. Esta preferência não amplia a autorização para commits, pushes, Pull Requests ou merges.
+
+## Ambiente local de desenvolvimento (2026-12-17)
+
+- Instância exclusiva do Nexus Cloud em 127.0.0.1:5433, PostgreSQL 17.12, banco `nexus_cloud_dev` e usuário `nexus_dev` sem privilégios administrativos. A instância preexistente da porta 5432 foi preservada.
+- Credenciais ficam fora do repositório, em `%LOCALAPPDATA%\NexusCloud\development.env`, com acesso local restrito. Use Import-Env.ps1 com -Path; nunca imprima o conteúdo.
+- Use `backend/scripts/Start-DevDatabase.ps1` para iniciar o cluster existente após reiniciar o Windows. Não há serviço Windows instalado. Consulte docs/database/setup.md.
+- A instância permanente e o runner nativo de testes usam SCRAM-SHA-256. Não troque a autenticação por trust para solucionar falhas de senha.
+- O autor autorizou posteriormente commits adicionais, push da feature e PR para develop; merge e cadastro de usuários continuam fora do escopo autorizado.
