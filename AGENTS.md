@@ -136,3 +136,9 @@ Essa lista é uma direção de aprendizado e não uma autorização para impleme
 - Use `backend/scripts/Start-DevDatabase.ps1` para iniciar o cluster existente após reiniciar o Windows. Não há serviço Windows instalado. Consulte docs/database/setup.md.
 - A instância permanente e o runner nativo de testes usam SCRAM-SHA-256. Não troque a autenticação por trust para solucionar falhas de senha.
 - O autor autorizou posteriormente commits adicionais, push da feature e PR para develop; merge e cadastro de usuários continuam fora do escopo autorizado.
+
+## Revisão do PR #6 e próxima branch
+
+- O autor autorizou corrigir o fallback dev para 5433, testar, publicar e integrar o PR #6 exclusivamente na develop após todas as verificações aprovadas. A main deve permanecer inalterada.
+- Depois do merge, atualizar a develop local e criar `feature/user-registration`. A criação dessa branch não autoriza implementar cadastro; aguarde o próximo comando.
+- Preserve as portas independentes dos testes e da CI. DB_URL explícita prevalece sobre o fallback do profile dev.
