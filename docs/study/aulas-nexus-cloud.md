@@ -9,7 +9,7 @@ Use este caderno para explicar o projeto de memória. Leia cada pergunta, respon
 - **Implementado** — backend em Java 25 com Spring Boot, endpoint GET /api/health e cadastro HTTP em POST /api/auth/register.
 - **Persistência** — migrations V1/V2, entidades e repositories para ROLE/ACCOUNT; migrations existentes foram preservadas.
 - **Cadastro** — e-mail ASCII normalizado com pontos e +tags preservados, role USER, status ACTIVE, cota inicial de 5 bilhões de bytes e senha armazenada com Argon2id.
-- **Verificação registrada** — 49 testes passaram na execução isolada anterior; a CI do PR #7 passou. Esta revisão acrescenta testes e requer nova execução da CI.
+- **Verificação registrada** — 55 testes passaram na CI mais recente do PR #7; o build e as migrations V1/V2 foram aprovados no PostgreSQL isolado.
 - **Ainda futuro** — login, JWT, arquivos e frontend. O modelo conceitual tem 13 entidades, mas somente ROLE e ACCOUNT estão persistidas.
 
 ## Como interpretar este registro
