@@ -2,7 +2,7 @@
 
 [Database index](README.md) · [Logical model](logical-model.md) · [Business rules](../requirements/business-rules.md) · [Roadmap](../roadmap.md)
 
-**Proposed 13-entity core; only the health API and backend CI exist today.** This revision expands the supplied conceptual draft with bidirectional cardinalities, current-version selection, audit subject and replacement-base relationships. Examples use anonymous accounts. Approved product rules and unresolved policies are distinguished in [decisions](decisions.md).
+**13-entity core: ROLE/ACCOUNT persistence, health API and backend CI configuration are implemented; 11 entities remain future work.** See [setup](setup.md) for the verification boundary. This revision expands the supplied conceptual draft with bidirectional cardinalities, current-version selection, audit subject and replacement-base relationships. Examples use anonymous accounts. Approved product rules and unresolved policies are distinguished in [decisions](decisions.md).
 
 ## Entity purposes
 

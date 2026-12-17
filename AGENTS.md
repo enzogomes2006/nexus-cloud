@@ -109,3 +109,36 @@ Essa lista é uma direção de aprendizado e não uma autorização para impleme
 - Explique como demonstrar a funcionalidade ou o documento e quais limitações permanecem. Mantenha o índice das aulas e o roteiro final coerentes com o estado do projeto.
 - Escreva o caderno em português e a documentação técnica em inglês. O repositório é público: não acrescente dados pessoais, caminhos locais, credenciais ou conversas.
 - A atualização didática não autoriza novas funcionalidades, mudanças de escopo, commit ou publicação além do pedido da sessão. As demais instruções deste arquivo continuam válidas.
+
+## Estado após a persistência inicial (2026-12-15)
+
+- A sincronização main → develop ocorreu pelo PR #5, com CI aprovada. A implementação de persistência ocorre em `feature/database-setup`; confira o estado real do Git ao retomar.
+- Spring Data JPA, driver PostgreSQL e Flyway estão configurados. V1/V2 criam somente ROLE/ACCOUNT; as demais 11 entidades são planejamento.
+- D01 e D05 foram aprovadas: unidades decimais (5.000.000.000 bytes de cota; 100.000.000 bytes por arquivo futuro) e e-mail ASCII normalizado em minúsculas, sem espaços externos e preservando pontos/+tags.
+- Consulte `docs/database/setup.md` para variáveis de ambiente, perfis, Windows/VS Code, testes isolados e limites de segurança. Não use o banco de desenvolvimento nos testes.
+- Flyway gerencia o esquema; Hibernate usa `ddl-auto=validate`. Não altere migrations já aplicadas em ambientes compartilhados; acrescente versões revisadas.
+- O endpoint health permanece estático. Ainda não existem cadastro, hashing de senhas, login, JWT, arquivos ou autorização por perfil.
+- Aulas 01–17 foram preservadas e 18–27 registram a implementação. Atualize a documentação com resultados reais, distinguindo validação local e execução remota.
+- A autorização desta etapa inclui commits locais na feature e somente o merge inicial de sincronização. Push/PR/merge da feature exigem autorização futura.
+
+## Fluxo simplificado e encerramento das tarefas
+
+- Não gere relatórios externos em Markdown, PDF ou outros arquivos ao finalizar tarefas, salvo solicitação explícita do autor. Relatórios completos somente mediante pedido explícito.
+- Continue mantendo a documentação técnica do projeto, este AGENTS.md quando necessário, o caderno de estudos e o registro das aulas, os testes automatizados e as boas práticas de desenvolvimento.
+- Ao finalizar, apresente apenas um resumo objetivo no próprio chat: o que foi implementado, resultado dos testes, commit realizado (ou informe se não houve), link do Pull Request quando existir, pendências relevantes e próximo passo recomendado.
+- Evite repetir informações já conhecidas. A manutenção da documentação do projeto não deve gerar um relatório externo adicional.
+- Continue usando Conventional Commits nos commits autorizados. Esta preferência não amplia a autorização para commits, pushes, Pull Requests ou merges.
+
+## Ambiente local de desenvolvimento (2026-12-17)
+
+- Instância exclusiva do Nexus Cloud em 127.0.0.1:5433, PostgreSQL 17.12, banco `nexus_cloud_dev` e usuário `nexus_dev` sem privilégios administrativos. A instância preexistente da porta 5432 foi preservada.
+- Credenciais ficam fora do repositório, em `%LOCALAPPDATA%\NexusCloud\development.env`, com acesso local restrito. Use Import-Env.ps1 com -Path; nunca imprima o conteúdo.
+- Use `backend/scripts/Start-DevDatabase.ps1` para iniciar o cluster existente após reiniciar o Windows. Não há serviço Windows instalado. Consulte docs/database/setup.md.
+- A instância permanente e o runner nativo de testes usam SCRAM-SHA-256. Não troque a autenticação por trust para solucionar falhas de senha.
+- O autor autorizou posteriormente commits adicionais, push da feature e PR para develop; merge e cadastro de usuários continuam fora do escopo autorizado.
+
+## Revisão do PR #6 e próxima branch
+
+- O autor autorizou corrigir o fallback dev para 5433, testar, publicar e integrar o PR #6 exclusivamente na develop após todas as verificações aprovadas. A main deve permanecer inalterada.
+- Depois do merge, atualizar a develop local e criar `feature/user-registration`. A criação dessa branch não autoriza implementar cadastro; aguarde o próximo comando.
+- Preserve as portas independentes dos testes e da CI. DB_URL explícita prevalece sobre o fallback do profile dev.

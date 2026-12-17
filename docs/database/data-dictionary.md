@@ -2,13 +2,13 @@
 
 [Database index](README.md) · [Logical model](logical-model.md) · [Decisions](decisions.md)
 
-**Status: proposed PostgreSQL 17 schema; no tables or migrations executed.** This is the full eventual 13-entity design, not a request to create every column in the first release. All examples are fictional; zero-byte digests are placeholders, not test evidence. Q0 and L0 are unresolved byte constants in D01, so no approved numeric SQL defaults exist yet.
+**Status: ROLE and ACCOUNT implemented with PostgreSQL 17; all other entities remain proposed.** See [setup and observed verification](setup.md). This is the full eventual 13-entity design, not a request to create every column in the first release. All examples are fictional; zero-byte digests are placeholders, not test evidence. Approved D01 defines Q0 = 5,000,000,000 bytes and future L0 = 100,000,000 bytes.
 
 ## Common conventions
 
-All primary keys are application-generated UUID v4 values; no uuid extension is required. Bytes use bigint. UUID-looking examples are identifiers, not access tokens. All instants use timestamptz; store instants and format for the UI locale. created_at is immutable. updated_at starts at CURRENT_TIMESTAMP and a proposed BEFORE UPDATE trigger sets it with clock_timestamp() on every row mutation, including direct administrative SQL; it is not advanced automatically by the type or DEFAULT. Time predicates use the database clock and expiry is exclusive (now >= expires_at means expired).
+All primary keys are application-generated UUID v4 values; no uuid extension is required. Bytes use bigint. UUID-looking examples are identifiers, not access tokens. All instants use timestamptz; store instants and format for the UI locale. created_at is immutable. updated_at starts at CURRENT_TIMESTAMP and a BEFORE UPDATE trigger (implemented for ACCOUNT, proposed for later tables) sets it with clock_timestamp() on every row mutation, including direct administrative SQL; it is not advanced automatically by the type or DEFAULT. Time predicates use the database clock and expiry is exclusive (now >= expires_at means expired).
 
-Mandatory = SQL NOT NULL. A nullable field can still be mandatory in a particular state. NULL defaults do not waive conditional CHECKs. Foreign keys, including composite membership checks, are enumerated in logical-model.md. The PostgreSQL type is a proposal, not deployed evidence.
+Mandatory = SQL NOT NULL. A nullable field can still be mandatory in a particular state. NULL defaults do not waive conditional CHECKs. Foreign keys, including composite membership checks, are enumerated in logical-model.md. ROLE/ACCOUNT types are validated locally; later table types remain proposals. No production deployment is claimed.
 
 ## ROLE — `roles`
 
@@ -28,15 +28,15 @@ Identity, access status and logical quota ledger.
 |---|---|---|---|---|---|---|---|---|
 | `id` | Stable entity identity | `uuid` | 128 bits | yes | application-generated UUID v4 | primary key | none | 00000000-0000-4000-8000-000000000001 |
 | `role_id` | Exactly one authorization role | `uuid` | 128 bits | yes | none | foreign key | roles.id | 00000000-0000-4000-8000-000000000001 |
-| `email` | Canonical sign-in email | `varchar(254)` | max 254 characters | yes | none | UNIQUE; E1 proposed ASCII lowercase trimmed policy; C collation | none | reader@example.invalid |
+| `email` | Canonical sign-in email | `varchar(254)` | max 254 characters | yes | none | UNIQUE; E1 approved ASCII lowercase trimmed policy; C collation | none | reader@example.invalid |
 | `password_hash` | Salted adaptive password hash | `text` | variable length | yes | none | Argon2id encoded hash; never plaintext or log output | none | [synthetic encoded hash; not a credential] |
 | `display_name` | Profile label | `varchar(100)` | max 100 characters | yes | none | 1..100 characters | none | Example account |
 | `status` | Account access lifecycle | `varchar(16)` | max 16 characters | yes | ACTIVE | ACTIVE, SUSPENDED, DELETING | none | ACTIVE |
-| `quota_bytes` | Logical capacity; does not reserve physical disk | `bigint` | bytes | yes | Q0, supplied after D01 approval | >= 0; Q1 | none | 40000000 |
+| `quota_bytes` | Logical capacity; does not reserve physical disk | `bigint` | bytes | yes | 5000000000 (approved D01) | >= 0; Q1 | none | 40000000 |
 | `used_bytes` | Cached charge for retained versions including trash | `bigint` | bytes | yes | 0 | >= 0; Q1; D04 pending | none | 40000000 |
 | `reserved_bytes` | Cached outstanding upload reservations | `bigint` | bytes | yes | 0 | >= 0; Q1 | none | 40000000 |
 | `created_at` | Creation instant | `timestamptz` | instant; display UTC | yes | CURRENT_TIMESTAMP | immutable | none | 2030-01-15T12:00:00Z |
-| `updated_at` | Last mutation instant | `timestamptz` | instant; display UTC | yes | CURRENT_TIMESTAMP | planned BEFORE UPDATE trigger | none | 2030-01-15T12:00:00Z |
+| `updated_at` | Last mutation instant | `timestamptz` | instant; display UTC | yes | CURRENT_TIMESTAMP | BEFORE UPDATE trigger implemented in V2 | none | 2030-01-15T12:00:00Z |
 
 ## SESSION — `sessions`
 
@@ -185,7 +185,7 @@ Durable reservation and idempotency receipt; full uploads first, chunks later.
 | `target_file_id` | Existing file for explicit version replacement | `uuid` | 128 bits | no | NULL | foreign key | files.id | 00000000-0000-4000-8000-000000000001 |
 | `base_version_id` | Expected current version for replacement conflict detection | `uuid` | 128 bits | no | NULL | foreign key | file_versions.id | 00000000-0000-4000-8000-000000000001 |
 | `requested_name` | User-visible name; not a disk path | `varchar(255)` | max 255 characters | yes | none | N1: NFC, nonempty, no separators, C collation; D02 pending | none | report.pdf |
-| `expected_size_bytes` | Declared full-file length | `bigint` | bytes | yes | none | >= 0 and <= L0 in upload service; D01 pending | none | 40000000 |
+| `expected_size_bytes` | Declared full-file length | `bigint` | bytes | yes | none | >= 0 and <= L0 in upload service; D01 approved; upload implementation pending | none | 40000000 |
 | `expected_sha256` | Optional client hint; always recompute on the server | `bytea` | 32 bytes | no | NULL | octet_length = 32; never an authorization credential | none | 32 zero bytes (synthetic) |
 | `chunk_size_bytes` | Fixed chunk payload size for this session | `bigint` | bytes | yes | none | > 0; full upload uses one part, except empty content | none | 40000000 |
 | `reserved_bytes` | Outstanding logical charge for this attempt | `bigint` | bytes | yes | none; reservation operation supplies expected_size_bytes | open/finalizing = expected_size_bytes; terminal = 0 | none | 40000000 |
