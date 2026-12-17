@@ -41,7 +41,7 @@ public class Account {
     @Column(nullable = false, length = 254, unique = true)
     private String email;
 
-    // Receives an encoded adaptive hash only. Password encoding belongs to the future signup service.
+    // Receives an encoded adaptive hash only. Password encoding belongs to RegistrationService.
     // No getter or generated toString exposes this field.
     @NotBlank
     @Column(name = "password_hash", nullable = false, columnDefinition = "text")
